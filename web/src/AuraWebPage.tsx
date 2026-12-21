@@ -3,6 +3,7 @@ import Hls from 'hls.js';
 import type { User } from '@supabase/supabase-js';
 import {
   Copy,
+  Download,
   ExternalLink,
   FastForward,
   Info,
@@ -574,6 +575,30 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
     }
   };
 
+  const downloadVideo = async (url: string, title: string) => {
+    try {
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${title.replace(/[^a-z0-9]/gi, '_').toLowerCase()}.mp4`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      // Clean up the URL object if it was created via createObjectURL
+      if (link.dataset && link.dataset.objectUrl) {
+        URL.revokeObjectURL(link.dataset.objectUrl);
+      }
+    } catch (error) {
+      console.error('Failed to download video:', error);
+      // Fallback: copy URL to clipboard and inform user
+      try {
+        await navigator.clipboard.writeText(url);
+        alert('Could not auto-download. Video URL copied to clipboard.');
+      } catch {
+        // ignore
+      }
+    }
+  };
+
   return (
     <main className="am-web-page">
       <section
@@ -803,6 +828,25 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
                 <track kind="subtitles" src={activeSubtitle} label="Subtitles" default />
               )}
             </video>
+            {playing?.videoUrl && (
+              <div style={{ marginTop: '0.5rem' }}>
+                <button
+                  type="button"
+                  className="am-btn am-btn-dark-ghost"
+                  style={{ minHeight: '2rem', paddingInline: '0.6rem', fontSize: '0.74rem' }}
+                  onClick={() => downloadVideo(playing.videoUrl!, playing.title)}
+                >
+                  <Download size={13} />
+                  Download
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </main>
+  );
+}
 
             {/* App-style Player Controls Bar */}
             <div style={{ padding: '0.75rem 1rem', display: 'flex', flexWrap: 'wrap', gap: '0.45rem', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid rgba(255,255,255,0.1)', background: '#0b0d12' }}>
@@ -867,6 +911,17 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
                   {subtitleTracks.length > 0 ? 'Subs +' : 'Subtitles'}
                   <input type="file" accept=".srt,.vtt" onChange={handleSubtitleUpload} style={{ display: 'none' }} />
                 </label>
+                {playing?.videoUrl && (
+                  <button
+                    type="button"
+                    className="am-btn am-btn-dark-ghost"
+                    style={{ minHeight: '2rem', paddingInline: '0.6rem', fontSize: '0.74rem' }}
+                    onClick={() => downloadVideo(playing.videoUrl!, playing.title)}
+                  >
+                    <Download size={13} />
+                    Download
+                  </button>
+                })
 
                 <button type="button" className="am-btn am-btn-dark-ghost" style={{ minHeight: '2rem', paddingInline: '0.6rem' }} onClick={togglePiP} title="Picture in Picture">
                   <PictureInPicture2 size={14} />
