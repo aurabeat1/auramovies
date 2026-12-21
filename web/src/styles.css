@@ -2003,8 +2003,18 @@ body {
   }
 
   .am-web-search {
+    flex: 0 0 auto;
     max-width: 100%;
     width: 100%;
+    height: 2.95rem;
+    min-height: 2.95rem;
+    padding-inline: 0.95rem;
+  }
+
+  .am-web-search input {
+    width: 100%;
+    min-width: 0;
+    font-size: 16px;
   }
 
   .am-web-cats {
@@ -2029,6 +2039,15 @@ body {
     flex-direction: column;
     align-items: stretch !important;
     gap: 0.6rem;
+    padding: 0.8rem;
+  }
+
+  .am-web-custom input {
+    flex: 0 0 auto;
+    width: 100%;
+    height: 2.65rem;
+    padding-inline: 0.4rem;
+    font-size: 16px;
   }
 
   .am-web-custom .am-btn {
@@ -2118,6 +2137,12 @@ body {
 
   .am-hub-form {
     flex-direction: column;
+  }
+
+  .am-hub-form .am-input {
+    flex: 0 0 auto;
+    width: 100%;
+    font-size: 16px;
   }
 
   .am-hub-form .am-btn {
