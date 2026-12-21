@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
 import {
+  Copy,
+  ExternalLink,
   Info,
   Play,
   Puzzle,
@@ -23,7 +25,15 @@ export interface CatalogItem {
   poster?: string;
   videoUrl?: string;
   mediaType?: 'movie' | 'series';
+  catalogBaseUrl?: string;
   license: string;
+}
+
+interface EpisodeItem {
+  id: string;
+  title: string;
+  season: number;
+  episode: number;
 }
 
 interface StreamOption {
@@ -110,16 +120,25 @@ const CARD_GRADIENTS = [
   'linear-gradient(155deg, #4c1d95 0%, #2e1065 55%, #0f071f 100%)',
 ];
 
+const CINEMETA_BASE = 'https://v3-cinemeta.strem.io';
+
 export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
   const [query, setQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState('All');
   const [addonItems, setAddonItems] = useState<CatalogItem[]>([]);
+  const [searchResults, setSearchResults] = useState<CatalogItem[]>([]);
+  const [searching, setSearching] = useState(false);
   const [streamAddons, setStreamAddons] = useState<StreamAddon[]>([]);
   const [addonStatus, setAddonStatus] = useState<string | null>(null);
   const [loadingAddons, setLoadingAddons] = useState(false);
 
   const [playing, setPlaying] = useState<CatalogItem | null>(null);
+  const [playError, setPlayError] = useState(false);
+  const [copied, setCopied] = useState(false);
+
   const [details, setDetails] = useState<CatalogItem | null>(null);
+  const [episodes, setEpisodes] = useState<EpisodeItem[]>([]);
+  const [selectedEp, setSelectedEp] = useState<string | null>(null);
   const [streams, setStreams] = useState<StreamOption[]>([]);
   const [streamsLoading, setStreamsLoading] = useState(false);
   const [customUrl, setCustomUrl] = useState('');
@@ -153,7 +172,6 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
           return;
         }
 
-        // Fetch all manifests in parallel
         const manifestResults = await Promise.allSettled(
           rows
             .map((r) => ({ name: String(r.name), url: String(r.manifest_url || '').trim() }))
@@ -219,6 +237,7 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
                   gradient: CARD_GRADIENTS[idx % CARD_GRADIENTS.length],
                   poster: typeof m.poster === 'string' ? m.poster : undefined,
                   mediaType: cat.type as 'movie' | 'series',
+                  catalogBaseUrl: baseUrl,
                   license: name,
                 }));
               })(),
@@ -250,7 +269,7 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
           );
         } else {
           setAddonStatus(
-            `${foundStreamAddons.length} stream addon${foundStreamAddons.length === 1 ? '' : 's'} connected (add a catalog addon like Cinemeta to browse titles).`,
+            `${foundStreamAddons.length} stream addon${foundStreamAddons.length === 1 ? '' : 's'} connected.`,
           );
         }
       } catch (err) {
@@ -268,19 +287,97 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
     };
   }, [user]);
 
-  const allItems = useMemo(() => [...addonItems, ...DEMO_CATALOG], [addonItems]);
+  // Live remote search via Cinemeta when user types 2+ chars
+  useEffect(() => {
+    const q = query.trim();
+    if (q.length < 2) {
+      setSearchResults([]);
+      setSearching(false);
+      return;
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setSearching(true);
+      try {
+        const [moviesRes, seriesRes] = await Promise.allSettled([
+          fetch(`${CINEMETA_BASE}/catalog/movie/top/search=${encodeURIComponent(q)}.json`).then((r) => r.json()),
+          fetch(`${CINEMETA_BASE}/catalog/series/top/search=${encodeURIComponent(q)}.json`).then((r) => r.json()),
+        ]);
+        if (cancelled) return;
+        const out: CatalogItem[] = [];
+        if (moviesRes.status === 'fulfilled' && Array.isArray(moviesRes.value?.metas)) {
+          moviesRes.value.metas.slice(0, 12).forEach((m: Record<string, unknown>, idx: number) => {
+            out.push({
+              id: String(m.id),
+              title: String(m.name ?? 'Untitled'),
+              year: String(m.releaseInfo ?? '').slice(0, 4) || '—',
+              category: 'Movies',
+              rating: m.imdbRating ? String(m.imdbRating) : '—',
+              duration: 'Search Result',
+              quality: 'HD',
+              description: String(m.description ?? 'Select Play to search your connected stream addons.'),
+              gradient: CARD_GRADIENTS[idx % CARD_GRADIENTS.length],
+              poster: typeof m.poster === 'string' ? m.poster : undefined,
+              mediaType: 'movie',
+              catalogBaseUrl: CINEMETA_BASE,
+              license: 'Cinemeta',
+            });
+          });
+        }
+        if (seriesRes.status === 'fulfilled' && Array.isArray(seriesRes.value?.metas)) {
+          seriesRes.value.metas.slice(0, 12).forEach((m: Record<string, unknown>, idx: number) => {
+            out.push({
+              id: String(m.id),
+              title: String(m.name ?? 'Untitled'),
+              year: String(m.releaseInfo ?? '').slice(0, 4) || '—',
+              category: 'Series',
+              rating: m.imdbRating ? String(m.imdbRating) : '—',
+              duration: 'Search Result',
+              quality: 'HD',
+              description: String(m.description ?? 'Select an episode to search your connected stream addons.'),
+              gradient: CARD_GRADIENTS[(idx + 2) % CARD_GRADIENTS.length],
+              poster: typeof m.poster === 'string' ? m.poster : undefined,
+              mediaType: 'series',
+              catalogBaseUrl: CINEMETA_BASE,
+              license: 'Cinemeta',
+            });
+          });
+        }
+        setSearchResults(out);
+      } catch {
+        if (!cancelled) setSearchResults([]);
+      } finally {
+        if (!cancelled) setSearching(false);
+      }
+    }, 350);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [query]);
+
+  const allItems = useMemo(() => {
+    if (query.trim().length >= 2 && searchResults.length > 0) {
+      return searchResults;
+    }
+    return [...addonItems, ...DEMO_CATALOG];
+  }, [query, searchResults, addonItems]);
+
   const categories = useMemo(() => {
     const set = new Set<string>(['All']);
     allItems.forEach((i) => set.add(i.category));
     return Array.from(set);
   }, [allItems]);
 
-  const featured = allItems[0] ?? DEMO_CATALOG[1];
+  const featured = addonItems[0] ?? DEMO_CATALOG[1];
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return allItems.filter((item) => {
       const catMatch = activeCategory === 'All' || item.category === activeCategory;
+      if (q.length >= 2 && searchResults.length > 0) return catMatch;
       const queryMatch =
         !q ||
         item.title.toLowerCase().includes(q) ||
@@ -288,29 +385,24 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
         item.year.includes(q);
       return catMatch && queryMatch;
     });
-  }, [allItems, query, activeCategory]);
+  }, [allItems, query, activeCategory, searchResults.length]);
 
-  const openItem = async (item: CatalogItem) => {
-    if (item.videoUrl) {
-      setPlaying(item);
-      return;
-    }
-    setDetails(item);
+  const fetchStreamsForId = async (mediaType: 'movie' | 'series', streamId: string) => {
     setStreams([]);
-    if (!item.mediaType || streamAddons.length === 0) return;
+    if (streamAddons.length === 0) return;
     setStreamsLoading(true);
     try {
-      const matching = streamAddons.filter((sa) => sa.types.includes(item.mediaType!));
+      const matching = streamAddons.filter((sa) => sa.types.includes(mediaType));
       const settled = await Promise.allSettled(
         matching.map(async (sa) => {
-          const sUrl = `${sa.baseUrl}/stream/${encodeURIComponent(item.mediaType!)}/${encodeURIComponent(item.id)}.json`;
+          const sUrl = `${sa.baseUrl}/stream/${encodeURIComponent(mediaType)}/${encodeURIComponent(streamId)}.json`;
           const res = await fetch(sUrl);
           if (!res.ok) return [];
           const data = await res.json();
           const list: StreamOption[] = Array.isArray(data?.streams)
             ? data.streams
                 .filter((s: Record<string, unknown>) => typeof s?.url === 'string')
-                .slice(0, 10)
+                .slice(0, 12)
                 .map((s: Record<string, unknown>, i: number) => ({
                   title: String(s.title ?? s.name ?? `Stream ${i + 1}`).replace(/\n/g, ' · '),
                   source: sa.name,
@@ -332,10 +424,56 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
     }
   };
 
+  const openItem = async (item: CatalogItem) => {
+    if (item.videoUrl) {
+      setPlayError(false);
+      setPlaying(item);
+      return;
+    }
+    setDetails(item);
+    setEpisodes([]);
+    setSelectedEp(null);
+    setStreams([]);
+
+    if (item.mediaType === 'series') {
+      const metaBase = item.catalogBaseUrl || CINEMETA_BASE;
+      try {
+        const res = await fetch(`${metaBase}/meta/series/${encodeURIComponent(item.id)}.json`);
+        if (res.ok) {
+          const data = await res.json();
+          const videos: EpisodeItem[] = Array.isArray(data?.meta?.videos)
+            ? data.meta.videos
+                .filter((v: Record<string, unknown>) => Number(v.season) > 0)
+                .slice(0, 40)
+                .map((v: Record<string, unknown>) => ({
+                  id: String(v.id),
+                  title: String(v.title ?? v.name ?? `Episode ${v.episode}`),
+                  season: Number(v.season ?? 1),
+                  episode: Number(v.episode ?? 1),
+                }))
+            : [];
+          setEpisodes(videos);
+          if (videos.length > 0) {
+            setSelectedEp(videos[0].id);
+            fetchStreamsForId('series', videos[0].id);
+            return;
+          }
+        }
+      } catch {
+        // ignore meta error
+      }
+    }
+
+    if (item.mediaType) {
+      fetchStreamsForId(item.mediaType, item.id);
+    }
+  };
+
   const handlePlayCustomUrl = (e: React.FormEvent) => {
     e.preventDefault();
     const url = customUrl.trim();
     if (!url) return;
+    setPlayError(false);
     setPlaying({
       id: 'custom-stream',
       title: url.split('/').pop() || 'Custom Authorized Stream',
@@ -349,6 +487,16 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
       videoUrl: url,
       license: 'User-provided source',
     });
+  };
+
+  const copyStreamUrl = async (url: string) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // ignore
+    }
   };
 
   return (
@@ -417,7 +565,7 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
             <Search size={17} />
             <input
               type="text"
-              placeholder="Search titles, category, year..."
+              placeholder="Search any movie or series..."
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -453,7 +601,17 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
         </form>
 
         <div className="am-web-grid-head">
-          <h2>{activeCategory === 'All' ? (addonItems.length > 0 ? 'Movies, Series & Open Films' : 'Trending Open Films') : activeCategory}</h2>
+          <h2>
+            {searching
+              ? `Searching “${query}”…`
+              : query.trim().length >= 2 && searchResults.length > 0
+                ? `Search results for “${query}”`
+                : activeCategory === 'All'
+                  ? addonItems.length > 0
+                    ? 'Movies, Series & Open Films'
+                    : 'Trending Open Films'
+                  : activeCategory}
+          </h2>
           <span className="mono">{filtered.length} titles</span>
         </div>
 
@@ -481,19 +639,20 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
                 </div>
               </button>
               <div className="am-web-card-foot">
-                <div style={{ minWidth: 0 }}>
+                <div style={{ minWidth: 0, flex: 1 }}>
                   <div className="am-web-card-title" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {item.title}
                   </div>
-                  <div className="am-web-card-sub mono">{item.duration} · {item.year}</div>
+                  <div className="am-web-card-sub mono">{item.year} · ★ {item.rating}</div>
                 </div>
                 <button
                   type="button"
-                  className="am-web-info-btn"
-                  aria-label={`Details for ${item.title}`}
+                  className="am-btn am-btn-light"
+                  style={{ minHeight: '2rem', paddingInline: '0.7rem', fontSize: '0.76rem', gap: '0.3rem', flexShrink: 0 }}
                   onClick={() => openItem(item)}
                 >
-                  <Info size={16} />
+                  <Play size={12} fill="currentColor" />
+                  Play
                 </button>
               </div>
             </article>
@@ -506,17 +665,43 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
         </p>
       </section>
 
+      {/* Video Player Modal */}
       {playing && (
         <div className="am-modal-backdrop" onClick={() => setPlaying(null)}>
           <div className="am-web-player-modal" onClick={(e) => e.stopPropagation()}>
             <div className="am-web-player-head">
-              <div>
+              <div style={{ minWidth: 0 }}>
                 <strong>{playing.title}</strong>
-                <span className="mono"> · {playing.quality} · {playing.license}</span>
+                <span className="mono"> · {playing.license}</span>
               </div>
-              <button type="button" className="am-modal-close" onClick={() => setPlaying(null)} aria-label="Close player">
-                <X size={16} />
-              </button>
+              <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'center' }}>
+                {playing.videoUrl && (
+                  <>
+                    <button
+                      type="button"
+                      className="am-btn am-btn-dark-ghost"
+                      style={{ minHeight: '2rem', paddingInline: '0.7rem', fontSize: '0.76rem' }}
+                      onClick={() => copyStreamUrl(playing.videoUrl!)}
+                    >
+                      <Copy size={13} />
+                      {copied ? 'Copied' : 'Copy URL'}
+                    </button>
+                    <a
+                      href={playing.videoUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="am-btn am-btn-dark-ghost"
+                      style={{ minHeight: '2rem', paddingInline: '0.7rem', fontSize: '0.76rem' }}
+                    >
+                      <ExternalLink size={13} />
+                      Open
+                    </a>
+                  </>
+                )}
+                <button type="button" className="am-modal-close" onClick={() => setPlaying(null)} aria-label="Close player">
+                  <X size={16} />
+                </button>
+              </div>
             </div>
             <video
               key={playing.videoUrl}
@@ -525,14 +710,22 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
               autoPlay
               playsInline
               className="am-web-video"
+              onError={() => setPlayError(true)}
             />
+            {playError && (
+              <div style={{ padding: '0.9rem 1.25rem', fontSize: '0.84rem', color: '#fca5a5', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
+                Browser couldn&apos;t decode this stream directly (e.g. MKV/HEVC or CORS block). Use{' '}
+                <strong>Copy URL</strong> or <strong>Open</strong> above to play in VLC / AuraMovies App.
+              </div>
+            )}
           </div>
         </div>
       )}
 
+      {/* Details, Episodes & Streams Modal */}
       {details && (
         <div className="am-modal-backdrop" onClick={() => setDetails(null)}>
-          <div className="am-modal" onClick={(e) => e.stopPropagation()}>
+          <div className="am-modal" style={{ maxWidth: '34rem' }} onClick={(e) => e.stopPropagation()}>
             <div className="am-modal-head">
               <div>
                 <div className="am-release-app mono">{details.category.toUpperCase()} · {details.year}</div>
@@ -542,12 +735,33 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
                 <X size={16} />
               </button>
             </div>
-            <p style={{ marginTop: '1rem', fontSize: '0.92rem', lineHeight: 1.6, color: 'var(--am-fg-muted)' }}>
+            <p style={{ marginTop: '0.85rem', fontSize: '0.9rem', lineHeight: 1.58, color: 'var(--am-fg-muted)' }}>
               {details.description}
             </p>
-            <div className="mono" style={{ fontSize: '0.76rem', color: 'var(--am-fg-quiet)', marginTop: '0.75rem' }}>
-              {details.duration} · ★ {details.rating} · {details.license}
+            <div className="mono" style={{ fontSize: '0.75rem', color: 'var(--am-fg-quiet)', marginTop: '0.5rem' }}>
+              ★ {details.rating} · {details.license}
             </div>
+
+            {episodes.length > 0 && (
+              <div style={{ marginTop: '1rem' }}>
+                <div className="am-eyebrow mono" style={{ marginBottom: '0.4rem' }}>EPISODES</div>
+                <select
+                  className="am-input"
+                  value={selectedEp ?? ''}
+                  onChange={(e) => {
+                    const epId = e.target.value;
+                    setSelectedEp(epId);
+                    fetchStreamsForId('series', epId);
+                  }}
+                >
+                  {episodes.map((ep) => (
+                    <option key={ep.id} value={ep.id}>
+                      S{ep.season} · E{ep.episode} — {ep.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             {streamsLoading && (
               <div className="am-auth-notice" style={{ marginTop: '1rem' }}>
@@ -555,30 +769,31 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
               </div>
             )}
 
-            {!streamsLoading && itemHasNoStreams(details, streams, streamAddons) && (
+            {!streamsLoading && !details.videoUrl && streamAddons.length > 0 && streams.length === 0 && (
               <div className="am-auth-notice" style={{ marginTop: '1rem' }}>
                 No direct streams returned for this title from your connected stream addons.
               </div>
             )}
 
             {streams.length > 0 && (
-              <div style={{ marginTop: '1rem', display: 'grid', gap: '0.5rem', maxHeight: '14rem', overflowY: 'auto' }}>
+              <div style={{ marginTop: '1rem', display: 'grid', gap: '0.5rem', maxHeight: '15rem', overflowY: 'auto' }}>
                 <div className="am-eyebrow mono" style={{ marginBottom: '0.2rem' }}>
-                  STREAMS ({streams.length})
+                  SELECT STREAM TO PLAY ({streams.length})
                 </div>
                 {streams.map((s) => (
                   <button
                     key={s.url}
                     type="button"
-                    className="am-btn am-btn-secondary"
-                    style={{ width: '100%', justifyContent: 'flex-start', minHeight: '2.55rem', fontSize: '0.8rem', textAlign: 'left' }}
+                    className="am-btn am-btn-primary"
+                    style={{ width: '100%', justifyContent: 'flex-start', minHeight: '2.6rem', fontSize: '0.8rem', textAlign: 'left' }}
                     onClick={() => {
                       const target = details;
                       setDetails(null);
+                      setPlayError(false);
                       setPlaying({ ...target, videoUrl: s.url, license: s.source });
                     }}
                   >
-                    <Play size={14} style={{ flexShrink: 0 }} />
+                    <Play size={14} fill="currentColor" style={{ flexShrink: 0 }} />
                     <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {s.title}
                     </span>
@@ -587,7 +802,7 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
               </div>
             )}
 
-            <div style={{ marginTop: '1.4rem', display: 'flex', gap: '0.6rem', justifyContent: 'flex-end' }}>
+            <div style={{ marginTop: '1.25rem', display: 'flex', gap: '0.6rem', justifyContent: 'flex-end' }}>
               {details.videoUrl && (
                 <button
                   type="button"
@@ -596,6 +811,7 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
                   onClick={() => {
                     const target = details;
                     setDetails(null);
+                    setPlayError(false);
                     setPlaying(target);
                   }}
                 >
@@ -617,8 +833,4 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
       )}
     </main>
   );
-}
-
-function itemHasNoStreams(item: CatalogItem, streams: StreamOption[], streamAddons: StreamAddon[]) {
-  return !item.videoUrl && streamAddons.length > 0 && streams.length === 0;
 }
