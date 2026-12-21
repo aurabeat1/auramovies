@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import AuthPage, { type AuthMode } from './AuthPage';
+import AuraWebPage from './AuraWebPage';
 import type { User } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import {
@@ -122,6 +123,8 @@ export default function App() {
     window.scrollTo({ top: 0 });
   };
 
+  const isAuraWeb = pathname === '/auraweb';
+
   const authMode: AuthMode | null =
     pathname === '/account/signup'
       ? 'signup'
@@ -132,7 +135,9 @@ export default function App() {
           : null;
 
   useEffect(() => {
-    if (authMode === 'login') {
+    if (isAuraWeb) {
+      document.title = 'AuraWeb | AuraMovies';
+    } else if (authMode === 'login') {
       document.title = 'Log in | AuraMovies';
     } else if (authMode === 'signup') {
       document.title = 'Create account | AuraMovies';
@@ -141,7 +146,7 @@ export default function App() {
     } else {
       document.title = 'AuraMovies - Watch your library, anywhere';
     }
-  }, [authMode]);
+  }, [authMode, isAuraWeb]);
 
   const currentTab = PLATFORM_TABS.find((t) => t.key === activeTab) ?? PLATFORM_TABS[0];
 
@@ -178,13 +183,23 @@ export default function App() {
           <nav className="am-nav-links" aria-label="Primary">
             <a
               href="/"
-              className={`am-nav-link${!authMode ? ' active' : ''}`}
+              className={`am-nav-link${!authMode && !isAuraWeb ? ' active' : ''}`}
               onClick={(e) => {
                 e.preventDefault();
                 navigate('/');
               }}
             >
               Home
+            </a>
+            <a
+              href="/auraweb"
+              className={`am-nav-link${isAuraWeb ? ' active' : ''}`}
+              onClick={(e) => {
+                e.preventDefault();
+                navigate('/auraweb');
+              }}
+            >
+              AuraWeb
             </a>
             <a
               href="/#supporters"
@@ -253,6 +268,7 @@ export default function App() {
       {mobileMenuOpen && (
         <div className="am-mobile-drawer">
           <a href="/" onClick={(e) => { e.preventDefault(); navigate('/'); }}>Home</a>
+          <a href="/auraweb" onClick={(e) => { e.preventDefault(); navigate('/auraweb'); }}>AuraWeb</a>
           <a href="#get" onClick={(e) => { e.preventDefault(); navigate('#get'); }}>Downloads</a>
           <a href="#supporters" onClick={(e) => { e.preventDefault(); navigate('#supporters'); }}>Supporter</a>
           <a href="#open" onClick={(e) => { e.preventDefault(); navigate('#open'); }}>News</a>
@@ -265,7 +281,9 @@ export default function App() {
         </div>
       )}
 
-      {authMode ? (
+      {isAuraWeb ? (
+        <AuraWebPage />
+      ) : authMode ? (
         <AuthPage mode={authMode} user={user} onNavigate={navigate} />
       ) : (
       /* Hero Stage */

@@ -1610,3 +1610,328 @@ html.dark .am-auth-success {
   color: #dc2626;
   border-color: rgba(220, 38, 38, 0.35);
 }
+
+/* ==================== AuraWeb (/auraweb) ==================== */
+.am-web-page {
+  min-height: 100vh;
+  background: var(--am-stage);
+  color: var(--am-stage-fg);
+  padding-bottom: 5rem;
+}
+
+.am-web-hero {
+  position: relative;
+  padding: clamp(7.5rem, 12vw, 10rem) 0 clamp(3.5rem, 6vw, 5rem);
+  border-bottom: 1px solid var(--am-stage-line);
+  overflow: hidden;
+}
+
+.am-web-hero-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(7, 8, 11, 0.92) 0%, rgba(7, 8, 11, 0.55) 55%, rgba(7, 8, 11, 0.25) 100%),
+    linear-gradient(180deg, rgba(7, 8, 11, 0.45) 0%, rgba(7, 8, 11, 0.95) 100%);
+}
+
+.am-web-hero-inner {
+  position: relative;
+  z-index: 2;
+}
+
+.am-web-hero-title {
+  margin: 0;
+  font-size: clamp(2.5rem, 1.5rem + 4vw, 4.25rem);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.am-web-meta {
+  margin-top: 0.9rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  font-size: 0.82rem;
+  color: rgba(246, 247, 249, 0.78);
+}
+
+.am-web-hero-desc {
+  margin: 1rem 0 0;
+  max-width: 54ch;
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--am-stage-muted);
+}
+
+.am-web-content {
+  padding-top: 2rem;
+}
+
+.am-web-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.am-web-search {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex: 1 1 18rem;
+  max-width: 28rem;
+  height: 2.9rem;
+  padding-inline: 1rem;
+  border-radius: 999px;
+  background: var(--am-stage-raised);
+  border: 1px solid var(--am-stage-line);
+  color: var(--am-stage-muted);
+}
+
+.am-web-search input {
+  flex: 1;
+  background: transparent;
+  border: 0;
+  outline: none;
+  color: var(--am-stage-fg);
+  font-size: 0.92rem;
+  font-family: inherit;
+}
+
+.am-web-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.am-web-cat {
+  padding: 0.5rem 1rem;
+  border-radius: 999px;
+  border: 1px solid var(--am-stage-line);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--am-stage-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.am-web-cat:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.am-web-cat.active {
+  background: var(--am-stage-fg);
+  color: #090a0e;
+  border-color: var(--am-stage-fg);
+}
+
+.am-web-custom {
+  margin-top: 1.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  padding: 0.75rem;
+  border-radius: 1rem;
+  background: var(--am-stage-raised);
+  border: 1px solid var(--am-stage-line);
+}
+
+.am-web-custom input {
+  flex: 1 1 18rem;
+  background: transparent;
+  border: 0;
+  outline: none;
+  color: var(--am-stage-fg);
+  font-size: 0.9rem;
+  padding-inline: 0.5rem;
+  font-family: inherit;
+}
+
+.am-web-grid-head {
+  margin-top: 2.25rem;
+  margin-bottom: 1.15rem;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.am-web-grid-head h2 {
+  margin: 0;
+  font-size: 1.45rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+.am-web-grid-head span {
+  font-size: 0.78rem;
+  color: var(--am-stage-muted);
+}
+
+.am-web-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.1rem;
+}
+
+@media (min-width: 720px) {
+  .am-web-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .am-web-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1.35rem;
+  }
+}
+
+.am-web-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.am-web-poster {
+  position: relative;
+  aspect-ratio: 2 / 3;
+  width: 100%;
+  border-radius: 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  text-align: left;
+  color: #ffffff;
+  overflow: hidden;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.am-web-poster:hover {
+  transform: translateY(-4px);
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.am-web-badge {
+  position: absolute;
+  top: 0.7rem;
+  left: 0.7rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 0.45rem;
+  background: rgba(7, 8, 11, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  font-size: 0.65rem;
+  font-weight: 600;
+}
+
+.am-web-rating {
+  position: absolute;
+  top: 0.7rem;
+  right: 0.7rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 0.45rem;
+  background: rgba(7, 8, 11, 0.72);
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: #fbbf24;
+}
+
+.am-web-play-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(7, 8, 11, 0.25);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.am-web-poster:hover .am-web-play-overlay {
+  opacity: 1;
+}
+
+.am-web-poster-text span {
+  display: block;
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.am-web-poster-text strong {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 1.05rem;
+  line-height: 1.15;
+}
+
+.am-web-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.am-web-card-title {
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.am-web-card-sub {
+  font-size: 0.74rem;
+  color: var(--am-stage-muted);
+}
+
+.am-web-info-btn {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 999px;
+  border: 1px solid var(--am-stage-line);
+  background: var(--am-stage-raised);
+  color: var(--am-stage-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.am-web-info-btn:hover {
+  color: #ffffff;
+}
+
+.am-web-player-modal {
+  width: 100%;
+  max-width: 62rem;
+  background: #07080b;
+  color: #f6f7f9;
+  border-radius: 1.25rem;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+  box-shadow: 0 32px 72px -16px rgba(0, 0, 0, 0.85);
+}
+
+.am-web-player-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.95rem 1.25rem;
+  font-size: 0.9rem;
+}
+
+.am-web-player-head span {
+  font-size: 0.74rem;
+  color: var(--am-stage-muted);
+}
+
+.am-web-video {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  display: block;
+  background: #000000;
+}
