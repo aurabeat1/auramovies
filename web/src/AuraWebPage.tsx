@@ -1,27 +1,43 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import type { User } from '@supabase/supabase-js';
 import {
   Info,
   Play,
+  Puzzle,
   Search,
   Sparkles,
   X,
 } from 'lucide-react';
+import { supabase } from './supabase';
 
 export interface CatalogItem {
   id: string;
   title: string;
   year: string;
-  category: 'Movies' | 'Animation' | 'Sci-Fi' | 'Classics';
+  category: string;
   rating: string;
   duration: string;
   quality: string;
   description: string;
   gradient: string;
-  videoUrl: string;
+  poster?: string;
+  videoUrl?: string;
+  addonBaseUrl?: string;
+  addonType?: string;
   license: string;
 }
 
-const CATALOG: CatalogItem[] = [
+interface StreamOption {
+  title: string;
+  url: string;
+}
+
+interface AuraWebPageProps {
+  user: User | null;
+  onNavigate: (path: string) => void;
+}
+
+const DEMO_CATALOG: CatalogItem[] = [
   {
     id: 'big-buck-bunny',
     title: 'Big Buck Bunny',
@@ -78,78 +94,142 @@ const CATALOG: CatalogItem[] = [
     videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4',
     license: 'CC BY 2.5 · Orange Open Movie',
   },
-  {
-    id: 'for-bigger-blazes',
-    title: 'For Bigger Blazes',
-    year: '2013',
-    category: 'Movies',
-    rating: '7.1',
-    duration: '0m 15s',
-    quality: '720p HD',
-    description:
-      'Short cinematic showcase clip designed for instant playback testing across desktop, mobile, and smart TV browsers.',
-    gradient: 'linear-gradient(155deg, #9a3412 0%, #451a03 55%, #120802 100%)',
-    videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
-    license: 'Open Sample Stream',
-  },
-  {
-    id: 'for-bigger-escapes',
-    title: 'For Bigger Escapes',
-    year: '2013',
-    category: 'Movies',
-    rating: '7.3',
-    duration: '0m 15s',
-    quality: '720p HD',
-    description:
-      'Scenic open-road sample clip ideal for verifying HTML5 buffering, seeking, and adaptive aspect-ratio playback.',
-    gradient: 'linear-gradient(155deg, #065f46 0%, #022c22 55%, #011410 100%)',
-    videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4',
-    license: 'Open Sample Stream',
-  },
-  {
-    id: 'subaru-outback',
-    title: 'On Street & Dirt',
-    year: '2014',
-    category: 'Classics',
-    rating: '7.0',
-    duration: '9m 54s',
-    quality: '720p HD',
-    description:
-      'Long-form documentary-style open test stream suitable for checking sustained playback and scrubber responsiveness.',
-    gradient: 'linear-gradient(155deg, #1e3a8a 0%, #0f172a 55%, #060911 100%)',
-    videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/SubaruOutbackOnStreetAndDirt.mp4',
-    license: 'Open Sample Stream',
-  },
-  {
-    id: 'we-are-going-on-bullrun',
-    title: 'Bullrun Road Trip',
-    year: '2013',
-    category: 'Classics',
-    rating: '7.2',
-    duration: '0m 47s',
-    quality: '720p HD',
-    description:
-      'High-motion automotive sample stream to benchmark frame pacing and fullscreen HTML5 video playback in AuraWeb.',
-    gradient: 'linear-gradient(155deg, #713f12 0%, #271705 55%, #0c0802 100%)',
-    videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/WeAreGoingOnBullrun.mp4',
-    license: 'Open Sample Stream',
-  },
 ];
 
-const CATEGORIES = ['All', 'Movies', 'Animation', 'Sci-Fi', 'Classics'] as const;
+const CARD_GRADIENTS = [
+  'linear-gradient(155deg, #1d4e68 0%, #0f2938 55%, #071117 100%)',
+  'linear-gradient(155deg, #7c2d12 0%, #3b1208 55%, #120704 100%)',
+  'linear-gradient(155deg, #312e81 0%, #1e1b4b 55%, #09081c 100%)',
+  'linear-gradient(155deg, #065f46 0%, #022c22 55%, #011410 100%)',
+  'linear-gradient(155deg, #4c1d95 0%, #2e1065 55%, #0f071f 100%)',
+];
 
-export default function AuraWebPage() {
+export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
   const [query, setQuery] = useState('');
-  const [activeCategory, setActiveCategory] = useState<(typeof CATEGORIES)[number]>('All');
+  const [activeCategory, setActiveCategory] = useState('All');
+  const [addonItems, setAddonItems] = useState<CatalogItem[]>([]);
+  const [addonStatus, setAddonStatus] = useState<string | null>(null);
+  const [loadingAddons, setLoadingAddons] = useState(false);
+
   const [playing, setPlaying] = useState<CatalogItem | null>(null);
   const [details, setDetails] = useState<CatalogItem | null>(null);
+  const [streams, setStreams] = useState<StreamOption[]>([]);
+  const [streamsLoading, setStreamsLoading] = useState(false);
   const [customUrl, setCustomUrl] = useState('');
 
-  const featured = CATALOG[1]; // Sintel
+  useEffect(() => {
+    const client = supabase;
+    if (!user || !client) {
+      setAddonItems([]);
+      setAddonStatus(null);
+      return;
+    }
+
+    let active = true;
+    const loadFromUserAddons = async () => {
+      setLoadingAddons(true);
+      setAddonStatus(null);
+      try {
+        const { data: rows, error } = await client
+          .from('user_addons')
+          .select('name, manifest_url, enabled')
+          .eq('enabled', true);
+
+        if (error) throw error;
+        if (!active) return;
+
+        if (!rows || rows.length === 0) {
+          setAddonItems([]);
+          setAddonStatus('No enabled addons yet. Add one in Account → Addons.');
+          return;
+        }
+
+        const collected: CatalogItem[] = [];
+        let loadedCount = 0;
+
+        for (const row of rows) {
+          const manifestUrl = String(row.manifest_url || '').trim();
+          if (!manifestUrl.endsWith('.json')) continue;
+          const baseUrl = manifestUrl.replace(/\/manifest\.json$/i, '');
+          try {
+            const mRes = await fetch(manifestUrl);
+            if (!mRes.ok) continue;
+            const manifest = await mRes.json();
+            const catalogs: Array<{ type: string; id: string; name?: string }> = Array.isArray(
+              manifest?.catalogs,
+            )
+              ? manifest.catalogs.slice(0, 3)
+              : [];
+
+            for (const cat of catalogs) {
+              const catUrl = `${baseUrl}/catalog/${encodeURIComponent(cat.type)}/${encodeURIComponent(cat.id)}.json`;
+              const cRes = await fetch(catUrl);
+              if (!cRes.ok) continue;
+              const cData = await cRes.json();
+              const metas: Array<Record<string, unknown>> = Array.isArray(cData?.metas)
+                ? cData.metas.slice(0, 20)
+                : [];
+              metas.forEach((m, idx) => {
+                const id = String(m.id ?? `${cat.id}-${idx}`);
+                const title = String(m.name ?? m.title ?? 'Untitled');
+                if (collected.some((x) => x.id === id && x.title === title)) return;
+                collected.push({
+                  id,
+                  title,
+                  year: String(m.releaseInfo ?? m.year ?? '').slice(0, 4) || '—',
+                  category: cat.type === 'series' ? 'Series' : 'Movies',
+                  rating: m.imdbRating ? String(m.imdbRating) : '—',
+                  duration: cat.name || manifest?.name || row.name,
+                  quality: 'HD',
+                  description: String(m.description ?? 'Loaded from your connected AuraMovies addon.'),
+                  gradient: CARD_GRADIENTS[idx % CARD_GRADIENTS.length],
+                  poster: typeof m.poster === 'string' ? m.poster : undefined,
+                  addonBaseUrl: baseUrl,
+                  addonType: cat.type,
+                  license: String(manifest?.name ?? row.name),
+                });
+              });
+              if (metas.length > 0) loadedCount += 1;
+            }
+          } catch {
+            // Skip unreachable or CORS-blocked addon gracefully
+          }
+        }
+
+        if (!active) return;
+        setAddonItems(collected);
+        if (collected.length > 0) {
+          setAddonStatus(`Loaded ${collected.length} titles from your connected addons (${loadedCount} catalogs).`);
+        } else {
+          setAddonStatus('Your addon is saved, but returned no browser-accessible catalogs (CORS or empty catalog).');
+        }
+      } catch (err) {
+        if (active) {
+          setAddonStatus(err instanceof Error ? err.message : 'Could not load user addons.');
+        }
+      } finally {
+        if (active) setLoadingAddons(false);
+      }
+    };
+
+    loadFromUserAddons();
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
+  const allItems = useMemo(() => [...addonItems, ...DEMO_CATALOG], [addonItems]);
+  const categories = useMemo(() => {
+    const set = new Set<string>(['All']);
+    allItems.forEach((i) => set.add(i.category));
+    return Array.from(set);
+  }, [allItems]);
+
+  const featured = allItems[0] ?? DEMO_CATALOG[1];
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return CATALOG.filter((item) => {
+    return allItems.filter((item) => {
       const catMatch = activeCategory === 'All' || item.category === activeCategory;
       const queryMatch =
         !q ||
@@ -158,7 +238,39 @@ export default function AuraWebPage() {
         item.year.includes(q);
       return catMatch && queryMatch;
     });
-  }, [query, activeCategory]);
+  }, [allItems, query, activeCategory]);
+
+  const openItem = async (item: CatalogItem) => {
+    if (item.videoUrl) {
+      setPlaying(item);
+      return;
+    }
+    setDetails(item);
+    setStreams([]);
+    if (!item.addonBaseUrl || !item.addonType) return;
+    setStreamsLoading(true);
+    try {
+      const sUrl = `${item.addonBaseUrl}/stream/${encodeURIComponent(item.addonType)}/${encodeURIComponent(item.id)}.json`;
+      const res = await fetch(sUrl);
+      if (res.ok) {
+        const data = await res.json();
+        const list: StreamOption[] = Array.isArray(data?.streams)
+          ? data.streams
+              .filter((s: Record<string, unknown>) => typeof s?.url === 'string')
+              .slice(0, 8)
+              .map((s: Record<string, unknown>, i: number) => ({
+                title: String(s.title ?? s.name ?? `Stream ${i + 1}`),
+                url: String(s.url),
+              }))
+          : [];
+        setStreams(list);
+      }
+    } catch {
+      setStreams([]);
+    } finally {
+      setStreamsLoading(false);
+    }
+  };
 
   const handlePlayCustomUrl = (e: React.FormEvent) => {
     e.preventDefault();
@@ -172,7 +284,7 @@ export default function AuraWebPage() {
       rating: '—',
       duration: 'Stream',
       quality: 'HTML5',
-      description: 'Playing user-provided authorized stream URL directly in AuraWeb.',
+      description: 'Playing user-provided stream URL directly in AuraWeb.',
       gradient: 'linear-gradient(155deg, #334155 0%, #0f172a 100%)',
       videoUrl: url,
       license: 'User-provided source',
@@ -182,11 +294,18 @@ export default function AuraWebPage() {
   return (
     <main className="am-web-page">
       {/* Spotlight Hero */}
-      <section className="am-web-hero" style={{ background: featured.gradient }}>
+      <section
+        className="am-web-hero"
+        style={{
+          background: featured.poster
+            ? `url(${featured.poster}) center/cover no-repeat`
+            : featured.gradient,
+        }}
+      >
         <div className="am-web-hero-scrim" />
         <div className="am-shell am-web-hero-inner">
           <div className="am-chip mono" style={{ marginBottom: '0.9rem' }}>
-            <Sparkles size={13} /> AURAWEB · OPEN CINEMA PLAYER
+            <Sparkles size={13} /> AURAWEB · {addonItems.length > 0 ? 'ADDON SYNC ACTIVE' : 'OPEN CINEMA PLAYER'}
           </div>
           <h1 className="am-web-hero-title">{featured.title}</h1>
           <div className="am-web-meta mono">
@@ -200,7 +319,7 @@ export default function AuraWebPage() {
           </div>
           <p className="am-web-hero-desc">{featured.description}</p>
           <div className="am-hero-ctas" style={{ justifyContent: 'flex-start', marginTop: '1.5rem' }}>
-            <button type="button" className="am-btn am-btn-light" onClick={() => setPlaying(featured)}>
+            <button type="button" className="am-btn am-btn-light" onClick={() => openItem(featured)}>
               <Play size={16} fill="currentColor" />
               Watch Now
             </button>
@@ -212,21 +331,42 @@ export default function AuraWebPage() {
         </div>
       </section>
 
-      {/* Search, Filter & Custom Stream Bar */}
       <section className="am-shell am-web-content">
+        {/* Addon status banner */}
+        <div className="am-web-custom" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', fontSize: '0.88rem', color: 'var(--am-stage-muted)' }}>
+            <Puzzle size={16} />
+            <span>
+              {!user
+                ? 'Sign in to load catalogs from your synced Supabase addons.'
+                : loadingAddons
+                  ? 'Loading catalogs from your connected addons...'
+                  : addonStatus || 'Connected to your AuraMovies account.'}
+            </span>
+          </div>
+          <button
+            type="button"
+            className="am-btn am-btn-dark-ghost"
+            style={{ minHeight: '2.25rem', paddingInline: '0.95rem', fontSize: '0.8rem' }}
+            onClick={() => onNavigate(user ? '/account' : '/account/login')}
+          >
+            {user ? 'Manage Addons' : 'Log in'}
+          </button>
+        </div>
+
         <div className="am-web-toolbar">
           <div className="am-web-search">
             <Search size={17} />
             <input
               type="text"
-              placeholder="Search movies, animation, sci-fi, year..."
+              placeholder="Search titles, category, year..."
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
           </div>
 
           <div className="am-web-cats" role="tablist" aria-label="Categories">
-            {CATEGORIES.map((cat) => (
+            {categories.map((cat) => (
               <button
                 key={cat}
                 type="button"
@@ -241,11 +381,10 @@ export default function AuraWebPage() {
           </div>
         </div>
 
-        {/* Play Your Own Authorized Stream URL */}
         <form className="am-web-custom" onSubmit={handlePlayCustomUrl}>
           <input
             type="url"
-            placeholder="Paste your own authorized video URL (.mp4 / .webm) to play in AuraWeb..."
+            placeholder="Paste a direct video URL (.mp4 / .webm) to play in AuraWeb..."
             value={customUrl}
             onChange={(e) => setCustomUrl(e.target.value)}
           />
@@ -255,20 +394,23 @@ export default function AuraWebPage() {
           </button>
         </form>
 
-        {/* Catalog Grid */}
         <div className="am-web-grid-head">
-          <h2>{activeCategory === 'All' ? 'Trending Open Films' : activeCategory}</h2>
+          <h2>{activeCategory === 'All' ? (addonItems.length > 0 ? 'Your Addon Catalog & Open Films' : 'Trending Open Films') : activeCategory}</h2>
           <span className="mono">{filtered.length} titles</span>
         </div>
 
         <div className="am-web-grid">
           {filtered.map((item) => (
-            <article key={item.id} className="am-web-card">
+            <article key={`${item.license}-${item.id}`} className="am-web-card">
               <button
                 type="button"
                 className="am-web-poster"
-                style={{ background: item.gradient }}
-                onClick={() => setPlaying(item)}
+                style={{
+                  background: item.poster
+                    ? `linear-gradient(180deg, rgba(7,8,11,0.12) 0%, rgba(7,8,11,0.9) 100%), url(${item.poster}) center/cover no-repeat`
+                    : item.gradient,
+                }}
+                onClick={() => openItem(item)}
               >
                 <span className="am-web-badge mono">{item.quality}</span>
                 <span className="am-web-rating mono">★ {item.rating}</span>
@@ -281,15 +423,17 @@ export default function AuraWebPage() {
                 </div>
               </button>
               <div className="am-web-card-foot">
-                <div>
-                  <div className="am-web-card-title">{item.title}</div>
+                <div style={{ minWidth: 0 }}>
+                  <div className="am-web-card-title" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {item.title}
+                  </div>
                   <div className="am-web-card-sub mono">{item.duration} · {item.year}</div>
                 </div>
                 <button
                   type="button"
                   className="am-web-info-btn"
                   aria-label={`Details for ${item.title}`}
-                  onClick={() => setDetails(item)}
+                  onClick={() => openItem(item)}
                 >
                   <Info size={16} />
                 </button>
@@ -298,15 +442,9 @@ export default function AuraWebPage() {
           ))}
         </div>
 
-        {filtered.length === 0 && (
-          <div style={{ textAlign: 'center', paddingBlock: '3rem', color: 'var(--am-stage-muted)' }}>
-            No matching titles found for &ldquo;{query}&rdquo;.
-          </div>
-        )}
-
         <p className="am-hero-note" style={{ marginTop: '3rem', textAlign: 'center' }}>
-          AuraWeb plays open-license/public-domain sample films and user-provided authorized URLs.
-          AuraMovies does not host or distribute copyrighted media.
+          AuraWeb loads catalogs dynamically from addons saved in your private Supabase account and
+          open-license sample films. AuraMovies does not host or distribute media.
         </p>
       </section>
 
@@ -335,7 +473,7 @@ export default function AuraWebPage() {
         </div>
       )}
 
-      {/* Details Modal */}
+      {/* Details & Addon Streams Modal */}
       {details && (
         <div className="am-modal-backdrop" onClick={() => setDetails(null)}>
           <div className="am-modal" onClick={(e) => e.stopPropagation()}>
@@ -354,20 +492,51 @@ export default function AuraWebPage() {
             <div className="mono" style={{ fontSize: '0.76rem', color: 'var(--am-fg-quiet)', marginTop: '0.75rem' }}>
               {details.duration} · {details.quality} · ★ {details.rating} · {details.license}
             </div>
+
+            {streamsLoading && (
+              <div className="am-auth-notice" style={{ marginTop: '1rem' }}>
+                Checking streams from your addon...
+              </div>
+            )}
+
+            {streams.length > 0 && (
+              <div style={{ marginTop: '1rem', display: 'grid', gap: '0.5rem' }}>
+                <div className="am-eyebrow mono" style={{ marginBottom: '0.2rem' }}>AVAILABLE STREAMS</div>
+                {streams.map((s) => (
+                  <button
+                    key={s.url}
+                    type="button"
+                    className="am-btn am-btn-secondary"
+                    style={{ width: '100%', justifyContent: 'flex-start', minHeight: '2.45rem', fontSize: '0.82rem', overflow: 'hidden', textOverflow: 'ellipsis' }}
+                    onClick={() => {
+                      const target = details;
+                      setDetails(null);
+                      setPlaying({ ...target, videoUrl: s.url });
+                    }}
+                  >
+                    <Play size={14} />
+                    {s.title}
+                  </button>
+                ))}
+              </div>
+            )}
+
             <div style={{ marginTop: '1.4rem', display: 'flex', gap: '0.6rem', justifyContent: 'flex-end' }}>
-              <button
-                type="button"
-                className="am-btn am-btn-primary"
-                style={{ minHeight: '2.5rem', paddingInline: '1.1rem', fontSize: '0.85rem' }}
-                onClick={() => {
-                  const target = details;
-                  setDetails(null);
-                  setPlaying(target);
-                }}
-              >
-                <Play size={15} fill="currentColor" />
-                Watch Now
-              </button>
+              {details.videoUrl && (
+                <button
+                  type="button"
+                  className="am-btn am-btn-primary"
+                  style={{ minHeight: '2.5rem', paddingInline: '1.1rem', fontSize: '0.85rem' }}
+                  onClick={() => {
+                    const target = details;
+                    setDetails(null);
+                    setPlaying(target);
+                  }}
+                >
+                  <Play size={15} fill="currentColor" />
+                  Watch Now
+                </button>
+              )}
               <button
                 type="button"
                 className="am-btn am-btn-secondary"

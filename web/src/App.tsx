@@ -282,7 +282,7 @@ export default function App() {
       )}
 
       {isAuraWeb ? (
-        <AuraWebPage />
+        <AuraWebPage user={user} onNavigate={navigate} />
       ) : authMode ? (
         <AuthPage mode={authMode} user={user} onNavigate={navigate} />
       ) : (
