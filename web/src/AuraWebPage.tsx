@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import Hls from 'hls.js';
 import type { User } from '@supabase/supabase-js';
 import {
   Copy,
@@ -135,6 +136,39 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
   const [playing, setPlaying] = useState<CatalogItem | null>(null);
   const [playError, setPlayError] = useState(false);
   const [copied, setCopied] = useState(false);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    const url = playing?.videoUrl;
+    if (!video || !url) return;
+
+    setPlayError(false);
+    const isHls = /\.m3u8(\?|$)/i.test(url) || /\/hls\b/i.test(url);
+
+    if (isHls && Hls.isSupported()) {
+      const hls = new Hls({ enableWorker: true });
+      hls.loadSource(url);
+      hls.attachMedia(video);
+      hls.on(Hls.Events.MANIFEST_PARSED, () => {
+        video.play().catch(() => {});
+      });
+      hls.on(Hls.Events.ERROR, (_event, data) => {
+        if (data.fatal) {
+          setPlayError(true);
+        }
+      });
+      return () => {
+        hls.destroy();
+      };
+    }
+
+    video.src = url;
+    video.play().catch(() => {});
+    return () => {
+      video.removeAttribute('src');
+    };
+  }, [playing]);
 
   const [details, setDetails] = useState<CatalogItem | null>(null);
   const [episodes, setEpisodes] = useState<EpisodeItem[]>([]);
@@ -685,6 +719,14 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
                       {copied ? 'Copied' : 'Copy URL'}
                     </button>
                     <a
+                      href={`vlc://${playing.videoUrl}`}
+                      className="am-btn am-btn-dark-ghost"
+                      style={{ minHeight: '2rem', paddingInline: '0.7rem', fontSize: '0.76rem' }}
+                    >
+                      <Play size={12} fill="currentColor" />
+                      VLC
+                    </a>
+                    <a
                       href={playing.videoUrl}
                       target="_blank"
                       rel="noreferrer"
@@ -702,8 +744,7 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
               </div>
             </div>
             <video
-              key={playing.videoUrl}
-              src={playing.videoUrl}
+              ref={videoRef}
               controls
               autoPlay
               playsInline
