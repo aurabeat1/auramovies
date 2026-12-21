@@ -4,11 +4,18 @@ import type { User } from '@supabase/supabase-js';
 import {
   Copy,
   ExternalLink,
+  FastForward,
   Info,
+  Maximize,
+  PictureInPicture2,
   Play,
   Puzzle,
+  Rewind,
   Search,
+  SkipBack,
+  SkipForward,
   Sparkles,
+  Subtitles,
   X,
 } from 'lucide-react';
 import { supabase } from './supabase';
@@ -133,10 +140,28 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
   const [addonStatus, setAddonStatus] = useState<string | null>(null);
   const [loadingAddons, setLoadingAddons] = useState(false);
 
+  const [details, setDetails] = useState<CatalogItem | null>(null);
+  const [episodes, setEpisodes] = useState<EpisodeItem[]>([]);
+  const [selectedEp, setSelectedEp] = useState<string | null>(null);
+  const [streams, setStreams] = useState<StreamOption[]>([]);
+  const [streamsLoading, setStreamsLoading] = useState(false);
+  const [customUrl, setCustomUrl] = useState('');
+
   const [playing, setPlaying] = useState<CatalogItem | null>(null);
   const [playError, setPlayError] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [speed, setSpeed] = useState(1);
+  const [subtitleTracks, setSubtitleTracks] = useState<Array<{ label: string; src: string }>>([]);
+  const [activeSubtitle, setActiveSubtitle] = useState<string>('');
   const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  const progressKey = playing ? `am-prog-${playing.id}-${selectedEp ?? 'movie'}` : null;
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    video.playbackRate = speed;
+  }, [speed, playing]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -146,11 +171,25 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
     setPlayError(false);
     const isHls = /\.m3u8(\?|$)/i.test(url) || /\/hls\b/i.test(url);
 
+    const restoreProgress = () => {
+      if (!progressKey) return;
+      const saved = Number(localStorage.getItem(progressKey) || '0');
+      if (saved > 10 && Number.isFinite(saved)) {
+        try {
+          video.currentTime = saved;
+        } catch {
+          // ignore
+        }
+      }
+    };
+
     if (isHls && Hls.isSupported()) {
       const hls = new Hls({ enableWorker: true });
       hls.loadSource(url);
       hls.attachMedia(video);
       hls.on(Hls.Events.MANIFEST_PARSED, () => {
+        restoreProgress();
+        video.playbackRate = speed;
         video.play().catch(() => {});
       });
       hls.on(Hls.Events.ERROR, (_event, data) => {
@@ -164,18 +203,72 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
     }
 
     video.src = url;
-    video.play().catch(() => {});
+    const onLoaded = () => {
+      restoreProgress();
+      video.playbackRate = speed;
+      video.play().catch(() => {});
+    };
+    video.addEventListener('loadedmetadata', onLoaded);
     return () => {
+      video.removeEventListener('loadedmetadata', onLoaded);
       video.removeAttribute('src');
     };
-  }, [playing]);
+  }, [playing, progressKey]);
 
-  const [details, setDetails] = useState<CatalogItem | null>(null);
-  const [episodes, setEpisodes] = useState<EpisodeItem[]>([]);
-  const [selectedEp, setSelectedEp] = useState<string | null>(null);
-  const [streams, setStreams] = useState<StreamOption[]>([]);
-  const [streamsLoading, setStreamsLoading] = useState(false);
-  const [customUrl, setCustomUrl] = useState('');
+  const seekBy = (delta: number) => {
+    const v = videoRef.current;
+    if (!v) return;
+    v.currentTime = Math.max(0, Math.min(v.duration || Infinity, v.currentTime + delta));
+  };
+
+  const togglePiP = async () => {
+    const v = videoRef.current;
+    if (!v || !('pictureInPictureEnabled' in document)) return;
+    try {
+      if (document.pictureInPictureElement) {
+        await document.exitPictureInPicture();
+      } else {
+        await v.requestPictureInPicture();
+      }
+    } catch {
+      // ignore
+    }
+  };
+
+  const toggleFullscreen = () => {
+    const v = videoRef.current;
+    if (!v) return;
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    } else {
+      v.requestFullscreen?.().catch(() => {});
+    }
+  };
+
+  const handleSubtitleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    let text = await file.text();
+    if (file.name.toLowerCase().endsWith('.srt')) {
+      text =
+        'WEBVTT\n\n' +
+        text.replace(/\r/g, '').replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, '$1.$2');
+    }
+    const blobUrl = URL.createObjectURL(new Blob([text], { type: 'text/vtt' }));
+    setSubtitleTracks((prev) => [...prev, { label: file.name, src: blobUrl }]);
+    setActiveSubtitle(blobUrl);
+  };
+
+  const playAdjacentEpisode = (dir: -1 | 1) => {
+    if (!selectedEp || episodes.length === 0 || !playing) return;
+    const idx = episodes.findIndex((ep) => ep.id === selectedEp);
+    const nextEp = episodes[idx + dir];
+    if (!nextEp) return;
+    setSelectedEp(nextEp.id);
+    fetchStreamsForId('series', nextEp.id);
+    setPlaying(null);
+    setDetails(playing);
+  };
 
   useEffect(() => {
     const client = supabase;
@@ -750,7 +843,89 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
               playsInline
               className="am-web-video"
               onError={() => setPlayError(true)}
-            />
+              onTimeUpdate={(e) => {
+                if (progressKey && e.currentTarget.currentTime > 5) {
+                  localStorage.setItem(progressKey, String(Math.floor(e.currentTarget.currentTime)));
+                }
+              }}
+            >
+              {activeSubtitle && (
+                <track kind="subtitles" src={activeSubtitle} label="Subtitles" default />
+              )}
+            </video>
+
+            {/* App-style Player Controls Bar */}
+            <div style={{ padding: '0.75rem 1rem', display: 'flex', flexWrap: 'wrap', gap: '0.45rem', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid rgba(255,255,255,0.1)', background: '#0b0d12' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', alignItems: 'center' }}>
+                {episodes.length > 0 && (
+                  <>
+                    <button type="button" className="am-btn am-btn-dark-ghost" style={{ minHeight: '2rem', paddingInline: '0.6rem', fontSize: '0.75rem' }} onClick={() => playAdjacentEpisode(-1)} title="Previous episode">
+                      <SkipBack size={13} />
+                    </button>
+                    <button type="button" className="am-btn am-btn-dark-ghost" style={{ minHeight: '2rem', paddingInline: '0.6rem', fontSize: '0.75rem' }} onClick={() => playAdjacentEpisode(1)} title="Next episode">
+                      <SkipForward size={13} />
+                    </button>
+                  </>
+                )}
+                <button type="button" className="am-btn am-btn-dark-ghost" style={{ minHeight: '2rem', paddingInline: '0.65rem', fontSize: '0.74rem' }} onClick={() => seekBy(-10)}>
+                  <Rewind size={13} /> -10s
+                </button>
+                <button type="button" className="am-btn am-btn-dark-ghost" style={{ minHeight: '2rem', paddingInline: '0.65rem', fontSize: '0.74rem' }} onClick={() => seekBy(10)}>
+                  <FastForward size={13} /> +10s
+                </button>
+                <button type="button" className="am-btn am-btn-light" style={{ minHeight: '2rem', paddingInline: '0.7rem', fontSize: '0.74rem' }} onClick={() => seekBy(85)}>
+                  Skip Intro
+                </button>
+              </div>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', alignItems: 'center' }}>
+                {streams.length > 1 && (
+                  <select
+                    className="am-btn am-btn-dark-ghost"
+                    style={{ minHeight: '2rem', paddingInline: '0.6rem', fontSize: '0.74rem', maxWidth: '11rem' }}
+                    value={playing.videoUrl}
+                    onChange={(e) => {
+                      const chosen = streams.find((s) => s.url === e.target.value);
+                      if (chosen) setPlaying({ ...playing, videoUrl: chosen.url, license: chosen.source });
+                    }}
+                    aria-label="Switch stream quality"
+                  >
+                    {streams.map((s, idx) => (
+                      <option key={`${s.url}-${idx}`} value={s.url} style={{ color: '#000' }}>
+                        {s.source}: {s.title.slice(0, 32)}
+                      </option>
+                    ))}
+                  </select>
+                )}
+
+                <select
+                  className="am-btn am-btn-dark-ghost"
+                  style={{ minHeight: '2rem', paddingInline: '0.55rem', fontSize: '0.74rem' }}
+                  value={speed}
+                  onChange={(e) => setSpeed(Number(e.target.value))}
+                  aria-label="Playback speed"
+                >
+                  {[0.5, 0.75, 1, 1.25, 1.5, 2].map((r) => (
+                    <option key={r} value={r} style={{ color: '#000' }}>
+                      {r}x
+                    </option>
+                  ))}
+                </select>
+
+                <label className="am-btn am-btn-dark-ghost" style={{ minHeight: '2rem', paddingInline: '0.65rem', fontSize: '0.74rem', cursor: 'pointer' }}>
+                  <Subtitles size={13} />
+                  {subtitleTracks.length > 0 ? 'Subs +' : 'Subtitles'}
+                  <input type="file" accept=".srt,.vtt" onChange={handleSubtitleUpload} style={{ display: 'none' }} />
+                </label>
+
+                <button type="button" className="am-btn am-btn-dark-ghost" style={{ minHeight: '2rem', paddingInline: '0.6rem' }} onClick={togglePiP} title="Picture in Picture">
+                  <PictureInPicture2 size={14} />
+                </button>
+                <button type="button" className="am-btn am-btn-dark-ghost" style={{ minHeight: '2rem', paddingInline: '0.6rem' }} onClick={toggleFullscreen} title="Fullscreen">
+                  <Maximize size={14} />
+                </button>
+              </div>
+            </div>
             {playError && (
               <div style={{ padding: '0.9rem 1.25rem', fontSize: '0.84rem', color: '#fca5a5', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
                 Browser couldn&apos;t decode this stream directly (e.g. MKV/HEVC or CORS block). Use{' '}
