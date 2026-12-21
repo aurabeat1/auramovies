@@ -270,10 +270,72 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
     setDetails(playing);
   };
 
+  // Always load real Movies & Series catalogs immediately from Cinemeta (no login wait)
+  useEffect(() => {
+    let active = true;
+    const loadDefaultCatalogs = async () => {
+      try {
+        const [moviesRes, seriesRes] = await Promise.allSettled([
+          fetch(`${CINEMETA_BASE}/catalog/movie/top.json`).then((r) => r.json()),
+          fetch(`${CINEMETA_BASE}/catalog/series/top.json`).then((r) => r.json()),
+        ]);
+        if (!active) return;
+
+        const baseItems: CatalogItem[] = [];
+        if (moviesRes.status === 'fulfilled' && Array.isArray(moviesRes.value?.metas)) {
+          moviesRes.value.metas.forEach((m: Record<string, unknown>, idx: number) => {
+            baseItems.push({
+              id: String(m.id ?? `m-${idx}`),
+              title: String(m.name ?? m.title ?? 'Untitled'),
+              year: String(m.releaseInfo ?? m.year ?? '').slice(0, 4) || '—',
+              category: 'Movies',
+              rating: m.imdbRating ? String(m.imdbRating) : '—',
+              duration: 'Popular',
+              quality: 'HD',
+              description: String(m.description ?? 'Click Play to load all available qualities and streams.'),
+              gradient: CARD_GRADIENTS[idx % CARD_GRADIENTS.length],
+              poster: typeof m.poster === 'string' ? m.poster : undefined,
+              mediaType: 'movie',
+              catalogBaseUrl: CINEMETA_BASE,
+              license: 'Cinemeta',
+            });
+          });
+        }
+        if (seriesRes.status === 'fulfilled' && Array.isArray(seriesRes.value?.metas)) {
+          seriesRes.value.metas.forEach((m: Record<string, unknown>, idx: number) => {
+            baseItems.push({
+              id: String(m.id ?? `s-${idx}`),
+              title: String(m.name ?? m.title ?? 'Untitled'),
+              year: String(m.releaseInfo ?? m.year ?? '').slice(0, 4) || '—',
+              category: 'Series',
+              rating: m.imdbRating ? String(m.imdbRating) : '—',
+              duration: 'Popular',
+              quality: 'HD',
+              description: String(m.description ?? 'Click Play to choose an episode and view all qualities.'),
+              gradient: CARD_GRADIENTS[(idx + 2) % CARD_GRADIENTS.length],
+              poster: typeof m.poster === 'string' ? m.poster : undefined,
+              mediaType: 'series',
+              catalogBaseUrl: CINEMETA_BASE,
+              license: 'Cinemeta',
+            });
+          });
+        }
+        if (baseItems.length > 0) {
+          setAddonItems((prev) => (prev.length > 0 ? prev : baseItems));
+        }
+      } catch {
+        // fallback stays DEMO_CATALOG
+      }
+    };
+    loadDefaultCatalogs();
+    return () => {
+      active = false;
+    };
+  }, []);
+
   useEffect(() => {
     const client = supabase;
     if (!user || !client) {
-      setAddonItems([]);
       setStreamAddons([]);
       setAddonStatus(null);
       return;
