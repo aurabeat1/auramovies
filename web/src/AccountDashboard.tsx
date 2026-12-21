@@ -31,13 +31,13 @@ interface ProfileItem {
   id: string;
   name: string;
   color: string;
-  primary: boolean;
+  is_primary: boolean;
 }
 
 interface AddonItem {
   id: string;
   name: string;
-  url: string;
+  manifest_url: string;
   enabled: boolean;
 }
 
@@ -45,7 +45,7 @@ interface CollectionItem {
   id: string;
   name: string;
   category: string;
-  itemsCount: number;
+  items_count: number;
 }
 
 interface AccountDashboardProps {
@@ -61,78 +61,92 @@ const PROFILE_COLORS = [
   'linear-gradient(135deg,#3b82f6,#1d4ed8)',
 ];
 
-function loadState<T>(key: string, fallback: T): T {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
 export default function AccountDashboard({ user, onNavigate }: AccountDashboardProps) {
-  const storagePrefix = `am-acct-${user.id}`;
   const [tab, setTab] = useState<DashTab>('overview');
+  const [loading, setLoading] = useState(true);
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
-  const [profiles, setProfiles] = useState<ProfileItem[]>(() =>
-    loadState(`${storagePrefix}-profiles`, [
-      {
-        id: 'p-1',
-        name: user.email?.split('@')[0] || 'Primary',
-        color: PROFILE_COLORS[0],
-        primary: true,
-      },
-    ]),
-  );
+  const [profiles, setProfiles] = useState<ProfileItem[]>([]);
   const [newProfileName, setNewProfileName] = useState('');
 
-  const [addons, setAddons] = useState<AddonItem[]>(() =>
-    loadState(`${storagePrefix}-addons`, [
-      {
-        id: 'a-1',
-        name: 'Cinemeta (Demo Catalog)',
-        url: 'https://v3-cinemeta.strem.io/manifest.json',
-        enabled: true,
-      },
-    ]),
-  );
+  const [addons, setAddons] = useState<AddonItem[]>([]);
   const [newAddonUrl, setNewAddonUrl] = useState('');
 
-  const [collections, setCollections] = useState<CollectionItem[]>(() =>
-    loadState(`${storagePrefix}-collections`, [
-      { id: 'c-1', name: 'Continue Watching', category: 'Home Row', itemsCount: 0 },
-      { id: 'c-2', name: 'Watchlist', category: 'Library', itemsCount: 0 },
-    ]),
-  );
+  const [collections, setCollections] = useState<CollectionItem[]>([]);
   const [newCollectionName, setNewCollectionName] = useState('');
 
-  const [connectedServices, setConnectedServices] = useState<Record<string, boolean>>(() =>
-    loadState(`${storagePrefix}-services`, {}),
-  );
-
-  useEffect(() => {
-    localStorage.setItem(`${storagePrefix}-profiles`, JSON.stringify(profiles));
-  }, [storagePrefix, profiles]);
-
-  useEffect(() => {
-    localStorage.setItem(`${storagePrefix}-addons`, JSON.stringify(addons));
-  }, [storagePrefix, addons]);
-
-  useEffect(() => {
-    localStorage.setItem(`${storagePrefix}-collections`, JSON.stringify(collections));
-  }, [storagePrefix, collections]);
-
-  useEffect(() => {
-    localStorage.setItem(`${storagePrefix}-services`, JSON.stringify(connectedServices));
-  }, [storagePrefix, connectedServices]);
+  const [connectedServices, setConnectedServices] = useState<Record<string, boolean>>({});
 
   const showToast = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(null), 2600);
   };
+
+  useEffect(() => {
+    const client = supabase;
+    if (!client) return;
+    let active = true;
+
+    const loadAll = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const [pRes, aRes, cRes, iRes] = await Promise.all([
+          client.from('user_profiles').select('id, name, color, is_primary').order('created_at'),
+          client.from('user_addons').select('id, name, manifest_url, enabled').order('created_at'),
+          client.from('user_collections').select('id, name, category, items_count').order('created_at'),
+          client.from('user_integrations').select('service_name, connected'),
+        ]);
+
+        if (!active) return;
+        if (pRes.error) throw pRes.error;
+        if (aRes.error) throw aRes.error;
+        if (cRes.error) throw cRes.error;
+        if (iRes.error) throw iRes.error;
+
+        if ((pRes.data?.length ?? 0) === 0) {
+          const defaultName = user.email?.split('@')[0] || 'Primary';
+          const { data: created, error: seedErr } = await client
+            .from('user_profiles')
+            .insert({
+              user_id: user.id,
+              name: defaultName,
+              color: PROFILE_COLORS[0],
+              is_primary: true,
+            })
+            .select('id, name, color, is_primary')
+            .single();
+          if (!seedErr && created) {
+            setProfiles([created]);
+          }
+        } else {
+          setProfiles(pRes.data ?? []);
+        }
+
+        setAddons(aRes.data ?? []);
+        setCollections(cRes.data ?? []);
+
+        const map: Record<string, boolean> = {};
+        for (const row of iRes.data ?? []) {
+          map[row.service_name] = Boolean(row.connected);
+        }
+        setConnectedServices(map);
+      } catch (err) {
+        if (active) {
+          setError(err instanceof Error ? err.message : 'Failed to load synced account data.');
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    loadAll();
+    return () => {
+      active = false;
+    };
+  }, [user.id, user.email]);
 
   const handleSignOut = async () => {
     if (!supabase) return;
@@ -147,54 +161,147 @@ export default function AccountDashboard({ user, onNavigate }: AccountDashboardP
     onNavigate('/account/login');
   };
 
-  const addProfile = (e: React.FormEvent) => {
+  const addProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!supabase) return;
     const name = newProfileName.trim();
     if (!name) return;
-    setProfiles((prev) => [
-      ...prev,
-      {
-        id: `p-${Date.now()}`,
+    setError(null);
+    const { data, error: insErr } = await supabase
+      .from('user_profiles')
+      .insert({
+        user_id: user.id,
         name,
-        color: PROFILE_COLORS[prev.length % PROFILE_COLORS.length],
-        primary: false,
-      },
-    ]);
+        color: PROFILE_COLORS[profiles.length % PROFILE_COLORS.length],
+        is_primary: false,
+      })
+      .select('id, name, color, is_primary')
+      .single();
+    if (insErr) {
+      setError(insErr.message);
+      return;
+    }
+    setProfiles((prev) => [...prev, data]);
     setNewProfileName('');
-    showToast(`Profile "${name}" created.`);
+    showToast(`Profile "${name}" synced to cloud.`);
   };
 
-  const addAddon = (e: React.FormEvent) => {
+  const deleteProfile = async (id: string) => {
+    if (!supabase) return;
+    const { error: delErr } = await supabase.from('user_profiles').delete().eq('id', id);
+    if (delErr) {
+      setError(delErr.message);
+      return;
+    }
+    setProfiles((prev) => prev.filter((x) => x.id !== id));
+    showToast('Profile removed.');
+  };
+
+  const addAddon = async (e: React.FormEvent) => {
     e.preventDefault();
-    const url = newAddonUrl.trim();
-    if (!url) return;
-    const label = url.replace(/^https?:\/\//, '').split('/')[0] || 'Custom Addon';
-    setAddons((prev) => [
-      ...prev,
-      { id: `a-${Date.now()}`, name: label, url, enabled: true },
-    ]);
+    if (!supabase) return;
+    const manifestUrl = newAddonUrl.trim();
+    if (!manifestUrl) return;
+    setError(null);
+    const label = manifestUrl.replace(/^https?:\/\//, '').split('/')[0] || 'Custom Addon';
+    const { data, error: insErr } = await supabase
+      .from('user_addons')
+      .insert({
+        user_id: user.id,
+        name: label,
+        manifest_url: manifestUrl,
+        enabled: true,
+      })
+      .select('id, name, manifest_url, enabled')
+      .single();
+    if (insErr) {
+      setError(insErr.message);
+      return;
+    }
+    setAddons((prev) => [...prev, data]);
     setNewAddonUrl('');
-    showToast(`Addon "${label}" added.`);
+    showToast(`Addon "${label}" synced to cloud.`);
   };
 
-  const addCollection = (e: React.FormEvent) => {
+  const toggleAddon = async (addon: AddonItem) => {
+    if (!supabase) return;
+    const next = !addon.enabled;
+    const { error: updErr } = await supabase
+      .from('user_addons')
+      .update({ enabled: next })
+      .eq('id', addon.id);
+    if (updErr) {
+      setError(updErr.message);
+      return;
+    }
+    setAddons((prev) => prev.map((x) => (x.id === addon.id ? { ...x, enabled: next } : x)));
+  };
+
+  const deleteAddon = async (id: string) => {
+    if (!supabase) return;
+    const { error: delErr } = await supabase.from('user_addons').delete().eq('id', id);
+    if (delErr) {
+      setError(delErr.message);
+      return;
+    }
+    setAddons((prev) => prev.filter((x) => x.id !== id));
+    showToast('Addon removed.');
+  };
+
+  const addCollection = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!supabase) return;
     const name = newCollectionName.trim();
     if (!name) return;
-    setCollections((prev) => [
-      ...prev,
-      { id: `c-${Date.now()}`, name, category: 'Custom Row', itemsCount: 0 },
-    ]);
+    setError(null);
+    const { data, error: insErr } = await supabase
+      .from('user_collections')
+      .insert({
+        user_id: user.id,
+        name,
+        category: 'Custom Row',
+        items_count: 0,
+      })
+      .select('id, name, category, items_count')
+      .single();
+    if (insErr) {
+      setError(insErr.message);
+      return;
+    }
+    setCollections((prev) => [...prev, data]);
     setNewCollectionName('');
-    showToast(`Collection "${name}" added.`);
+    showToast(`Collection "${name}" synced to cloud.`);
   };
 
-  const toggleService = (name: string) => {
-    setConnectedServices((prev) => {
-      const next = { ...prev, [name]: !prev[name] };
-      showToast(next[name] ? `${name} marked connected.` : `${name} disconnected.`);
-      return next;
-    });
+  const deleteCollection = async (id: string) => {
+    if (!supabase) return;
+    const { error: delErr } = await supabase.from('user_collections').delete().eq('id', id);
+    if (delErr) {
+      setError(delErr.message);
+      return;
+    }
+    setCollections((prev) => prev.filter((x) => x.id !== id));
+    showToast('Collection removed.');
+  };
+
+  const toggleService = async (serviceName: string) => {
+    if (!supabase) return;
+    const next = !connectedServices[serviceName];
+    const { error: upErr } = await supabase.from('user_integrations').upsert(
+      {
+        user_id: user.id,
+        service_name: serviceName,
+        connected: next,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'user_id,service_name' },
+    );
+    if (upErr) {
+      setError(upErr.message);
+      return;
+    }
+    setConnectedServices((prev) => ({ ...prev, [serviceName]: next }));
+    showToast(next ? `${serviceName} connected & synced.` : `${serviceName} disconnected.`);
   };
 
   const navItems: { key: DashTab; label: string; icon: React.ReactNode }[] = [
@@ -284,11 +391,13 @@ export default function AccountDashboard({ user, onNavigate }: AccountDashboardP
 
             {tab === 'overview' && (
               <section>
-                <div className="am-eyebrow mono">ACCOUNT DASHBOARD</div>
+                <div className="am-eyebrow mono">
+                  {loading ? 'SYNCING WITH SUPABASE…' : 'SUPABASE CLOUD SYNC ACTIVE'}
+                </div>
                 <h1 className="am-dash-title">Welcome back.</h1>
                 <p className="am-dash-email" style={{ marginTop: '0.4rem' }}>
-                  Manage your synced profiles, addons, collections, integrations, and watch progress
-                  across every AuraMovies screen.
+                  Manage your cloud-synced profiles, addons, collections, integrations, and watch
+                  progress across every AuraMovies screen.
                 </p>
 
                 <div className="am-dash-stats" style={{ marginTop: '1.75rem' }}>
@@ -297,15 +406,17 @@ export default function AccountDashboard({ user, onNavigate }: AccountDashboardP
                       <Users size={16} />
                       <span className="mono">PROFILES</span>
                     </div>
-                    <div className="am-dash-card-val">{profiles.length}</div>
-                    <div className="am-dash-card-meta">Household profiles</div>
+                    <div className="am-dash-card-val">{loading ? '—' : profiles.length}</div>
+                    <div className="am-dash-card-meta">Cloud synced</div>
                   </div>
                   <div className="am-dash-card">
                     <div className="am-dash-card-head">
                       <Puzzle size={16} />
                       <span className="mono">ADDONS</span>
                     </div>
-                    <div className="am-dash-card-val">{addons.filter((a) => a.enabled).length}</div>
+                    <div className="am-dash-card-val">
+                      {loading ? '—' : addons.filter((a) => a.enabled).length}
+                    </div>
                     <div className="am-dash-card-meta">Active manifests</div>
                   </div>
                   <div className="am-dash-card">
@@ -313,7 +424,9 @@ export default function AccountDashboard({ user, onNavigate }: AccountDashboardP
                       <Plug size={16} />
                       <span className="mono">INTEGRATIONS</span>
                     </div>
-                    <div className="am-dash-card-val">{activeIntegrationsCount}</div>
+                    <div className="am-dash-card-val">
+                      {loading ? '—' : activeIntegrationsCount}
+                    </div>
                     <div className="am-dash-card-meta">Connected services</div>
                   </div>
                 </div>
@@ -321,11 +434,12 @@ export default function AccountDashboard({ user, onNavigate }: AccountDashboardP
                 <div className="am-dash-panel" style={{ marginTop: '1.25rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 600 }}>
                     <CheckCircle2 size={18} />
-                    <span>Sync account active</span>
+                    <span>Connected to Supabase</span>
                   </div>
                   <p className="am-dash-panel-sub">
-                    Signed in as <strong>{user.email}</strong> · Member since {createdDate}. Changes
-                    you make here are saved automatically for this account.
+                    Signed in as <strong>{user.email}</strong> · Member since {createdDate}. All
+                    profiles, addons, collections, and integrations are stored securely in Supabase
+                    with Row Level Security.
                   </p>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', marginTop: '1.15rem' }}>
                     <button type="button" className="am-btn am-btn-primary" style={{ minHeight: '2.5rem', fontSize: '0.85rem' }} onClick={() => setTab('addons')}>
@@ -344,7 +458,7 @@ export default function AccountDashboard({ user, onNavigate }: AccountDashboardP
 
             {tab === 'profiles' && (
               <section>
-                <div className="am-eyebrow mono">PROFILES</div>
+                <div className="am-eyebrow mono">PROFILES · CLOUD SYNCED</div>
                 <h1 className="am-dash-title">Who&apos;s watching?</h1>
                 <p className="am-dash-email" style={{ marginTop: '0.4rem' }}>
                   Keep watch history, collections, and progress separate for everyone in your home.
@@ -358,14 +472,14 @@ export default function AccountDashboard({ user, onNavigate }: AccountDashboardP
                       </div>
                       <div style={{ flex: 1 }}>
                         <strong>{p.name}</strong>
-                        <span className="mono">{p.primary ? 'PRIMARY PROFILE' : 'MEMBER'}</span>
+                        <span className="mono">{p.is_primary ? 'PRIMARY PROFILE' : 'MEMBER'}</span>
                       </div>
-                      {!p.primary && (
+                      {!p.is_primary && (
                         <button
                           type="button"
                           className="am-hub-icon-del"
                           aria-label={`Delete ${p.name}`}
-                          onClick={() => setProfiles((prev) => prev.filter((x) => x.id !== p.id))}
+                          onClick={() => deleteProfile(p.id)}
                         >
                           <Trash2 size={16} />
                         </button>
@@ -392,7 +506,7 @@ export default function AccountDashboard({ user, onNavigate }: AccountDashboardP
 
             {tab === 'addons' && (
               <section>
-                <div className="am-eyebrow mono">ADDONS &amp; MANIFESTS</div>
+                <div className="am-eyebrow mono">ADDONS &amp; MANIFESTS · CLOUD SYNCED</div>
                 <h1 className="am-dash-title">Your addons.</h1>
                 <p className="am-dash-email" style={{ marginTop: '0.4rem' }}>
                   Install catalog and stream addon manifest URLs to sync across your screens.
@@ -414,24 +528,25 @@ export default function AccountDashboard({ user, onNavigate }: AccountDashboardP
                 </form>
 
                 <div className="am-hub-list">
+                  {addons.length === 0 && !loading && (
+                    <div className="am-hub-row">
+                      <span style={{ color: 'var(--am-fg-muted)' }}>No addons installed yet.</span>
+                    </div>
+                  )}
                   {addons.map((a) => (
                     <div key={a.id} className="am-hub-row">
                       <Puzzle size={18} style={{ opacity: a.enabled ? 1 : 0.35 }} />
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <strong>{a.name}</strong>
                         <span className="mono" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block' }}>
-                          {a.url}
+                          {a.manifest_url}
                         </span>
                       </div>
                       <button
                         type="button"
                         className="am-btn am-btn-secondary"
                         style={{ minHeight: '2.1rem', paddingInline: '0.8rem', fontSize: '0.78rem' }}
-                        onClick={() =>
-                          setAddons((prev) =>
-                            prev.map((x) => (x.id === a.id ? { ...x, enabled: !x.enabled } : x)),
-                          )
-                        }
+                        onClick={() => toggleAddon(a)}
                       >
                         {a.enabled ? 'Enabled' : 'Disabled'}
                       </button>
@@ -439,7 +554,7 @@ export default function AccountDashboard({ user, onNavigate }: AccountDashboardP
                         type="button"
                         className="am-hub-icon-del"
                         aria-label={`Remove ${a.name}`}
-                        onClick={() => setAddons((prev) => prev.filter((x) => x.id !== a.id))}
+                        onClick={() => deleteAddon(a.id)}
                       >
                         <Trash2 size={16} />
                       </button>
@@ -451,7 +566,7 @@ export default function AccountDashboard({ user, onNavigate }: AccountDashboardP
 
             {tab === 'collections' && (
               <section>
-                <div className="am-eyebrow mono">HOME SCREEN</div>
+                <div className="am-eyebrow mono">HOME SCREEN · CLOUD SYNCED</div>
                 <h1 className="am-dash-title">Collections.</h1>
                 <p className="am-dash-email" style={{ marginTop: '0.4rem' }}>
                   Organize custom rows and catalog shelves that appear on your AuraMovies home screen.
@@ -473,18 +588,23 @@ export default function AccountDashboard({ user, onNavigate }: AccountDashboardP
                 </form>
 
                 <div className="am-hub-list">
+                  {collections.length === 0 && !loading && (
+                    <div className="am-hub-row">
+                      <span style={{ color: 'var(--am-fg-muted)' }}>No collections created yet.</span>
+                    </div>
+                  )}
                   {collections.map((c) => (
                     <div key={c.id} className="am-hub-row">
                       <Layers size={18} />
                       <div style={{ flex: 1 }}>
                         <strong>{c.name}</strong>
-                        <span className="mono">{c.category} · {c.itemsCount} items</span>
+                        <span className="mono">{c.category} · {c.items_count} items</span>
                       </div>
                       <button
                         type="button"
                         className="am-hub-icon-del"
                         aria-label={`Remove ${c.name}`}
-                        onClick={() => setCollections((prev) => prev.filter((x) => x.id !== c.id))}
+                        onClick={() => deleteCollection(c.id)}
                       >
                         <Trash2 size={16} />
                       </button>
@@ -496,14 +616,17 @@ export default function AccountDashboard({ user, onNavigate }: AccountDashboardP
 
             {tab === 'integrations' && (
               <section>
-                <div className="am-eyebrow mono">SERVICES &amp; SERVERS</div>
+                <div className="am-eyebrow mono">SERVICES &amp; SERVERS · CLOUD SYNCED</div>
                 <h1 className="am-dash-title">Integrations.</h1>
                 <p className="am-dash-email" style={{ marginTop: '0.4rem' }}>
                   Toggle the tracking services, metadata providers, and media servers you use.
                 </p>
 
                 <div className="am-hub-list">
-                  {[...METADATA_INTEGRATIONS.map((m) => ({ name: m.name, sub: m.desc, url: m.url })), ...SERVER_INTEGRATIONS.map((s) => ({ name: s.name, sub: 'Media server', url: s.url }))].map((svc) => {
+                  {[
+                    ...METADATA_INTEGRATIONS.map((m) => ({ name: m.name, sub: m.desc })),
+                    ...SERVER_INTEGRATIONS.map((s) => ({ name: s.name, sub: 'Media server' })),
+                  ].map((svc) => {
                     const on = Boolean(connectedServices[svc.name]);
                     return (
                       <div key={svc.name} className="am-hub-row">
