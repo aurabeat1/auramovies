@@ -205,7 +205,7 @@ export default function WatchPage({ user, mediaType, mediaId, onNavigate }: Watc
       const settled = await Promise.allSettled(
         candidates.map(async (r) => {
           const controller = new AbortController();
-          const timer = setTimeout(() => controller.abort(), 2500);
+          const timer = setTimeout(() => controller.abort(), 8000);
           try {
             const res = await fetch(r.url, { signal: controller.signal });
             if (!res.ok) throw new Error();
@@ -231,9 +231,13 @@ export default function WatchPage({ user, mediaType, mediaId, onNavigate }: Watc
       );
 
       if (!active) return;
+      const seenBase = new Set<string>();
       const list: StreamAddon[] = [];
       for (const s of settled) {
-        if (s.status === 'fulfilled' && s.value) list.push(s.value);
+        if (s.status === 'fulfilled' && s.value && !seenBase.has(s.value.baseUrl)) {
+          seenBase.add(s.value.baseUrl);
+          list.push(s.value);
+        }
       }
       setStreamAddons(list);
       try {
@@ -268,7 +272,7 @@ export default function WatchPage({ user, mediaType, mediaId, onNavigate }: Watc
     let remaining = matching.length;
     matching.forEach(async (sa) => {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 5000);
+      const timer = setTimeout(() => controller.abort(), 15000);
       try {
         const res = await fetch(
           `${sa.baseUrl}/stream/${encodeURIComponent(mediaType)}/${encodeURIComponent(streamTargetId)}.json`,
@@ -281,7 +285,7 @@ export default function WatchPage({ user, mediaType, mediaId, onNavigate }: Watc
               .filter((s: Record<string, unknown>) => typeof s?.url === 'string')
               .map((s: Record<string, unknown>, i: number) => {
                 const source = String(s.name ?? sa.name).replace(/\n/g, ' ');
-                const title = String(s.title ?? s.name ?? `Stream ${i + 1}`).replace(/\n/g, ' · ');
+                const title = String(s.title ?? s.description ?? s.name ?? `Stream ${i + 1}`).replace(/\n/g, ' · ');
                 const url = String(s.url);
                 return {
                   source,
