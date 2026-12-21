@@ -413,7 +413,7 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
         if (cancelled) return;
         const out: CatalogItem[] = [];
         if (moviesRes.status === 'fulfilled' && Array.isArray(moviesRes.value?.metas)) {
-          moviesRes.value.metas.slice(0, 18).forEach((m: Record<string, unknown>, idx: number) => {
+          moviesRes.value.metas.forEach((m: Record<string, unknown>, idx: number) => {
             out.push({
               id: String(m.id),
               title: String(m.name ?? 'Untitled'),
@@ -432,7 +432,7 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
           });
         }
         if (seriesRes.status === 'fulfilled' && Array.isArray(seriesRes.value?.metas)) {
-          seriesRes.value.metas.slice(0, 18).forEach((m: Record<string, unknown>, idx: number) => {
+          seriesRes.value.metas.forEach((m: Record<string, unknown>, idx: number) => {
             out.push({
               id: String(m.id),
               title: String(m.name ?? 'Untitled'),

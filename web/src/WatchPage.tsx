@@ -200,8 +200,7 @@ export default function WatchPage({ user, mediaType, mediaId, onNavigate }: Watc
         .filter((r) => {
           const s = `${r.name} ${r.url}`.toLowerCase();
           return !/(sub|subtitle|rating|imdb|tmdb|mdblist|trakt|simkl|letterbox|serializd|radio|catalog|list|order|stinger|clockrr|cinemeta|recommendation|watched|spoiler|wiki|news|blog)/.test(s);
-        })
-        .slice(0, 15);
+        });
 
       const settled = await Promise.allSettled(
         candidates.map(async (r) => {
