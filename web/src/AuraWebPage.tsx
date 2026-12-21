@@ -223,7 +223,7 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
                 if (!cRes.ok) return [];
                 const cData = await cRes.json();
                 const metas: Array<Record<string, unknown>> = Array.isArray(cData?.metas)
-                  ? cData.metas.slice(0, 24)
+                  ? cData.metas
                   : [];
                 return metas.map((m, idx) => ({
                   id: String(m.id ?? `${cat.id}-${idx}`),
@@ -402,10 +402,9 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
           const list: StreamOption[] = Array.isArray(data?.streams)
             ? data.streams
                 .filter((s: Record<string, unknown>) => typeof s?.url === 'string')
-                .slice(0, 12)
                 .map((s: Record<string, unknown>, i: number) => ({
                   title: String(s.title ?? s.name ?? `Stream ${i + 1}`).replace(/\n/g, ' · '),
-                  source: sa.name,
+                  source: String(s.name ?? sa.name).replace(/\n/g, ' '),
                   url: String(s.url),
                 }))
             : [];
@@ -444,7 +443,6 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
           const videos: EpisodeItem[] = Array.isArray(data?.meta?.videos)
             ? data.meta.videos
                 .filter((v: Record<string, unknown>) => Number(v.season) > 0)
-                .slice(0, 40)
                 .map((v: Record<string, unknown>) => ({
                   id: String(v.id),
                   title: String(v.title ?? v.name ?? `Episode ${v.episode}`),
@@ -776,16 +774,16 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
             )}
 
             {streams.length > 0 && (
-              <div style={{ marginTop: '1rem', display: 'grid', gap: '0.5rem', maxHeight: '15rem', overflowY: 'auto' }}>
+              <div style={{ marginTop: '1rem', display: 'grid', gap: '0.5rem', maxHeight: '22rem', overflowY: 'auto' }}>
                 <div className="am-eyebrow mono" style={{ marginBottom: '0.2rem' }}>
-                  SELECT STREAM TO PLAY ({streams.length})
+                  ALL STREAMS ({streams.length})
                 </div>
-                {streams.map((s) => (
+                {streams.map((s, idx) => (
                   <button
-                    key={s.url}
+                    key={`${s.url}-${idx}`}
                     type="button"
                     className="am-btn am-btn-primary"
-                    style={{ width: '100%', justifyContent: 'flex-start', minHeight: '2.6rem', fontSize: '0.8rem', textAlign: 'left' }}
+                    style={{ width: '100%', justifyContent: 'flex-start', minHeight: '2.85rem', paddingBlock: '0.55rem', fontSize: '0.8rem', textAlign: 'left', flexDirection: 'row' }}
                     onClick={() => {
                       const target = details;
                       setDetails(null);
@@ -794,9 +792,14 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
                     }}
                   >
                     <Play size={14} fill="currentColor" style={{ flexShrink: 0 }} />
-                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {s.title}
-                    </span>
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div style={{ fontWeight: 700, fontSize: '0.78rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {s.source}
+                      </div>
+                      <div style={{ opacity: 0.8, fontWeight: 400, fontSize: '0.73rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {s.title}
+                      </div>
+                    </div>
                   </button>
                 ))}
               </div>
