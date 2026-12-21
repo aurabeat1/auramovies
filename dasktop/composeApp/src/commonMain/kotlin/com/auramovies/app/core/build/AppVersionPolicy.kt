@@ -1,4 +1,4 @@
-package com.nuvio.app.core.build
+package com.auramovies.app.core.build
 
 expect object AppVersionPolicy {
     val displayVersionName: String
