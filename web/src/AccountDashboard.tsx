@@ -67,6 +67,19 @@ export default function AccountDashboard({ user, onNavigate }: AccountDashboardP
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [appFallback, setAppFallback] = useState(false);
+
+  const handleOpenApp = (e: React.MouseEvent) => {
+    e.preventDefault();
+    setAppFallback(false);
+    const start = Date.now();
+    window.location.href = 'auramovies://open';
+    window.setTimeout(() => {
+      if (!document.hidden && Date.now() - start < 2600) {
+        setAppFallback(true);
+      }
+    }, 1500);
+  };
 
   const [profiles, setProfiles] = useState<ProfileItem[]>([]);
   const [newProfileName, setNewProfileName] = useState('');
@@ -357,6 +370,7 @@ export default function AccountDashboard({ user, onNavigate }: AccountDashboardP
             <div className="am-hub-sidebar-foot">
               <a
                 href="auramovies://open"
+                onClick={handleOpenApp}
                 className="am-btn am-btn-primary"
                 style={{ width: '100%', minHeight: '2.5rem', fontSize: '0.85rem' }}
               >
@@ -386,6 +400,21 @@ export default function AccountDashboard({ user, onNavigate }: AccountDashboardP
             {error && (
               <div className="am-auth-notice am-auth-error" style={{ marginTop: 0, marginBottom: '1rem' }} role="alert">
                 {error}
+              </div>
+            )}
+            {appFallback && (
+              <div className="am-auth-notice" style={{ marginTop: 0, marginBottom: '1rem', display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'center', justifyContent: 'space-between' }} role="status">
+                <span>
+                  AuraMovies app wasn&apos;t detected on this device (`auramovies://open`).
+                </span>
+                <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+                  <button type="button" className="am-btn am-btn-primary" style={{ minHeight: '2.15rem', paddingInline: '0.85rem', fontSize: '0.78rem' }} onClick={() => onNavigate('#get')}>
+                    Download App
+                  </button>
+                  <button type="button" className="am-btn am-btn-secondary" style={{ minHeight: '2.15rem', paddingInline: '0.85rem', fontSize: '0.78rem' }} onClick={() => onNavigate('/auraweb')}>
+                    Use AuraWeb
+                  </button>
+                </div>
               </div>
             )}
 
@@ -665,7 +694,7 @@ export default function AccountDashboard({ user, onNavigate }: AccountDashboardP
                     <strong>{user.email}</strong> to start syncing your library.
                   </p>
                   <div style={{ marginTop: '1.25rem' }}>
-                    <a href="auramovies://open" className="am-btn am-btn-primary">
+                    <a href="auramovies://open" onClick={handleOpenApp} className="am-btn am-btn-primary">
                       <Play size={16} />
                       Open AuraMovies App
                     </a>
