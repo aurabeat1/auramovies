@@ -310,6 +310,10 @@ button {
   padding-bottom: clamp(3.5rem, 6vw, 5.5rem);
   text-align: center;
   overflow: hidden;
+  background:
+    linear-gradient(180deg, rgba(7, 8, 11, 0.35) 0%, rgba(7, 8, 11, 0.72) 70%, var(--am-stage) 100%),
+    url('/auramovies-banner.jpg') center top / cover no-repeat,
+    var(--am-stage);
 }
 
 .am-display {

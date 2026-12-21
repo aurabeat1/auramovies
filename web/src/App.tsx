@@ -34,22 +34,19 @@ import {
 
 function AuraLogo({ size = 24 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden="true">
-      <defs>
-        <linearGradient id="amGrad" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#3b82f6" />
-          <stop offset="50%" stopColor="#8b5cf6" />
-          <stop offset="100%" stopColor="#ec4899" />
-        </linearGradient>
-      </defs>
-      <path
-        d="M8 6.5C8 4.9 9.75 3.92 11.12 4.74L26.2 13.74C27.54 14.54 27.54 16.46 26.2 17.26L11.12 26.26C9.75 27.08 8 26.1 8 24.5V6.5Z"
-        stroke="url(#amGrad)"
-        strokeWidth="3.2"
-        fill="rgba(139, 92, 246, 0.22)"
-        strokeLinejoin="round"
-      />
-    </svg>
+    <img
+      src="/auramovies-logo.jpg"
+      alt="AuraMovies"
+      width={size}
+      height={size}
+      style={{
+        width: size,
+        height: size,
+        borderRadius: Math.max(6, Math.round(size * 0.24)),
+        objectFit: 'cover',
+        display: 'block',
+      }}
+    />
   );
 }
 
