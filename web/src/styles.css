@@ -1213,6 +1213,26 @@ html.dark {
   line-height: 1.5;
 }
 
+.am-auth-error {
+  border-color: rgba(220, 38, 38, 0.35);
+  background: rgba(220, 38, 38, 0.08);
+  color: #b91c1c;
+}
+
+html.dark .am-auth-error {
+  color: #fca5a5;
+}
+
+.am-auth-success {
+  border-color: rgba(16, 185, 129, 0.35);
+  background: rgba(16, 185, 129, 0.08);
+  color: #047857;
+}
+
+html.dark .am-auth-success {
+  color: #6ee7b7;
+}
+
 .am-auth-prompt {
   margin: 1.5rem 0 0;
   font-size: 0.875rem;

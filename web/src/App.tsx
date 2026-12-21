@@ -14,6 +14,8 @@ import {
   X,
 } from 'lucide-react';
 import AuthPage, { type AuthMode } from './AuthPage';
+import type { User } from '@supabase/supabase-js';
+import { supabase } from './supabase';
 import {
   CONTRIBUTORS,
   GITHUB_URL,
@@ -51,11 +53,25 @@ function AuraLogo({ size = 24 }: { size?: number }) {
 
 export default function App() {
   const [pathname, setPathname] = useState(() => window.location.pathname);
+  const [user, setUser] = useState<User | null>(null);
   const [darkMode, setDarkMode] = useState(() => localStorage.getItem('am-theme') === 'dark');
   const [activeTab, setActiveTab] = useState<PlatformKey>('phone');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [selectedContributor, setSelectedContributor] = useState<Contributor | null>(null);
   const [selectedRelease, setSelectedRelease] = useState<Release | null>(null);
+
+  useEffect(() => {
+    if (!supabase) return;
+    supabase.auth.getSession().then(({ data }) => {
+      setUser(data.session?.user ?? null);
+    });
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null);
+    });
+    return () => {
+      listener.subscription.unsubscribe();
+    };
+  }, []);
 
   useEffect(() => {
     const onPopState = () => setPathname(window.location.pathname);
@@ -194,14 +210,14 @@ export default function App() {
               {darkMode ? <Sun size={18} /> : <Moon size={18} />}
             </button>
             <a
-              href="/account/login"
+              href={user ? '/account' : '/account/login'}
               className="am-login-btn"
               onClick={(e) => {
                 e.preventDefault();
-                navigate('/account/login');
+                navigate(user ? '/account' : '/account/login');
               }}
             >
-              Log in
+              {user ? 'Account' : 'Log in'}
             </a>
           </div>
 
@@ -222,7 +238,9 @@ export default function App() {
           <a href="#get" onClick={(e) => { e.preventDefault(); navigate('#get'); }}>Downloads</a>
           <a href="#supporters" onClick={(e) => { e.preventDefault(); navigate('#supporters'); }}>Supporter</a>
           <a href="#open" onClick={(e) => { e.preventDefault(); navigate('#open'); }}>News</a>
-          <a href="/account/login" onClick={(e) => { e.preventDefault(); navigate('/account/login'); }}>Log in</a>
+          <a href={user ? '/account' : '/account/login'} onClick={(e) => { e.preventDefault(); navigate(user ? '/account' : '/account/login'); }}>
+            {user ? 'Account' : 'Log in'}
+          </a>
           <a href={GITHUB_URL} target="_blank" rel="noreferrer" onClick={() => setMobileMenuOpen(false)}>
             GitHub
           </a>
@@ -230,7 +248,7 @@ export default function App() {
       )}
 
       {authMode ? (
-        <AuthPage mode={authMode} onNavigate={navigate} />
+        <AuthPage mode={authMode} user={user} onNavigate={navigate} />
       ) : (
       /* Hero Stage */
       <main id="top">
