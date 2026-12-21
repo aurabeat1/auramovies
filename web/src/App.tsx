@@ -72,8 +72,18 @@ export default function App() {
         (window.location.pathname === '/account/login' ||
           window.location.pathname === '/account/signup')
       ) {
-        window.history.replaceState({}, '', '/account');
-        setPathname('/account');
+        const params = new URLSearchParams(window.location.search);
+        const rawTarget = params.get('redirect') ?? params.get('next');
+        if (rawTarget && rawTarget.startsWith('auramovies://')) {
+          window.location.href = rawTarget;
+          return;
+        }
+        const safeNext =
+          rawTarget && rawTarget.startsWith('/') && !rawTarget.startsWith('//')
+            ? rawTarget
+            : '/account';
+        window.history.replaceState({}, '', safeNext);
+        setPathname(safeNext.split('?')[0]);
       }
     });
     return () => {

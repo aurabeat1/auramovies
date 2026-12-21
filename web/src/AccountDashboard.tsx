@@ -7,6 +7,7 @@ import {
   Home,
   LogOut,
   Monitor,
+  Play,
   Shield,
   Smartphone,
   Tv,
@@ -65,6 +66,14 @@ export default function AccountDashboard({ user, onNavigate }: AccountDashboardP
           </div>
 
           <div className="am-dash-actions">
+            <a
+              href="auramovies://open"
+              className="am-btn am-btn-primary"
+              style={{ minHeight: '2.65rem', paddingInline: '1.1rem' }}
+            >
+              <Play size={16} />
+              Open in App
+            </a>
             <button
               type="button"
               className="am-btn am-btn-secondary"
@@ -76,7 +85,7 @@ export default function AccountDashboard({ user, onNavigate }: AccountDashboardP
             </button>
             <button
               type="button"
-              className="am-btn am-btn-primary"
+              className="am-btn am-btn-secondary"
               style={{ minHeight: '2.65rem', paddingInline: '1.1rem' }}
               disabled={signingOut}
               onClick={handleSignOut}
