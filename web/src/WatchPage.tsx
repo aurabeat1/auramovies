@@ -183,24 +183,31 @@ export default function WatchPage({ user, mediaType, mediaId, onNavigate }: Watc
         rows
           .map((r) => ({ name: String(r.name), url: String(r.manifest_url || '').trim() }))
           .filter((r) => r.url.endsWith('.json'))
+          .slice(0, 20)
           .map(async (r) => {
-            const res = await fetch(r.url);
-            if (!res.ok) throw new Error();
-            const manifest = await res.json();
-            const resources: string[] = Array.isArray(manifest?.resources)
-              ? manifest.resources.map((x: unknown) =>
-                  typeof x === 'string' ? x : String((x as { name?: string })?.name ?? ''),
-                )
-              : [];
-            if (!resources.includes('stream')) return null;
-            const types: string[] = Array.isArray(manifest?.types)
-              ? manifest.types.map(String)
-              : ['movie', 'series'];
-            return {
-              name: String(manifest?.name ?? r.name),
-              baseUrl: r.url.replace(/\/manifest\.json$/i, ''),
-              types,
-            };
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 4000);
+            try {
+              const res = await fetch(r.url, { signal: controller.signal });
+              if (!res.ok) throw new Error();
+              const manifest = await res.json();
+              const resources: string[] = Array.isArray(manifest?.resources)
+                ? manifest.resources.map((x: unknown) =>
+                    typeof x === 'string' ? x : String((x as { name?: string })?.name ?? ''),
+                  )
+                : [];
+              if (!resources.includes('stream')) return null;
+              const types: string[] = Array.isArray(manifest?.types)
+                ? manifest.types.map(String)
+                : ['movie', 'series'];
+              return {
+                name: String(manifest?.name ?? r.name),
+                baseUrl: r.url.replace(/\/manifest\.json$/i, ''),
+                types,
+              };
+            } finally {
+              clearTimeout(timer);
+            }
           }),
       );
 

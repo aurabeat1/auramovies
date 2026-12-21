@@ -365,15 +365,22 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
           rows
             .map((r) => ({ name: String(r.name), url: String(r.manifest_url || '').trim() }))
             .filter((r) => r.url.endsWith('.json'))
+            .slice(0, 18)
             .map(async (r) => {
-              const res = await fetch(r.url);
-              if (!res.ok) throw new Error(`HTTP ${res.status}`);
-              const manifest = await res.json();
-              return {
-                name: String(manifest?.name ?? r.name),
-                baseUrl: r.url.replace(/\/manifest\.json$/i, ''),
-                manifest,
-              };
+              const controller = new AbortController();
+              const timer = setTimeout(() => controller.abort(), 4000);
+              try {
+                const res = await fetch(r.url, { signal: controller.signal });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const manifest = await res.json();
+                return {
+                  name: String(manifest?.name ?? r.name),
+                  baseUrl: r.url.replace(/\/manifest\.json$/i, ''),
+                  manifest,
+                };
+              } finally {
+                clearTimeout(timer);
+              }
             }),
         );
 
