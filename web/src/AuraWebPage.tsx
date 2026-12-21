@@ -22,14 +22,20 @@ export interface CatalogItem {
   gradient: string;
   poster?: string;
   videoUrl?: string;
-  addonBaseUrl?: string;
-  addonType?: string;
+  mediaType?: 'movie' | 'series';
   license: string;
 }
 
 interface StreamOption {
   title: string;
+  source: string;
   url: string;
+}
+
+interface StreamAddon {
+  name: string;
+  baseUrl: string;
+  types: string[];
 }
 
 interface AuraWebPageProps {
@@ -108,6 +114,7 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
   const [query, setQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState('All');
   const [addonItems, setAddonItems] = useState<CatalogItem[]>([]);
+  const [streamAddons, setStreamAddons] = useState<StreamAddon[]>([]);
   const [addonStatus, setAddonStatus] = useState<string | null>(null);
   const [loadingAddons, setLoadingAddons] = useState(false);
 
@@ -121,6 +128,7 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
     const client = supabase;
     if (!user || !client) {
       setAddonItems([]);
+      setStreamAddons([]);
       setAddonStatus(null);
       return;
     }
@@ -140,68 +148,110 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
 
         if (!rows || rows.length === 0) {
           setAddonItems([]);
+          setStreamAddons([]);
           setAddonStatus('No enabled addons yet. Add one in Account → Addons.');
           return;
         }
 
-        const collected: CatalogItem[] = [];
-        let loadedCount = 0;
+        // Fetch all manifests in parallel
+        const manifestResults = await Promise.allSettled(
+          rows
+            .map((r) => ({ name: String(r.name), url: String(r.manifest_url || '').trim() }))
+            .filter((r) => r.url.endsWith('.json'))
+            .map(async (r) => {
+              const res = await fetch(r.url);
+              if (!res.ok) throw new Error(`HTTP ${res.status}`);
+              const manifest = await res.json();
+              return {
+                name: String(manifest?.name ?? r.name),
+                baseUrl: r.url.replace(/\/manifest\.json$/i, ''),
+                manifest,
+              };
+            }),
+        );
 
-        for (const row of rows) {
-          const manifestUrl = String(row.manifest_url || '').trim();
-          if (!manifestUrl.endsWith('.json')) continue;
-          const baseUrl = manifestUrl.replace(/\/manifest\.json$/i, '');
-          try {
-            const mRes = await fetch(manifestUrl);
-            if (!mRes.ok) continue;
-            const manifest = await mRes.json();
-            const catalogs: Array<{ type: string; id: string; name?: string }> = Array.isArray(
-              manifest?.catalogs,
-            )
-              ? manifest.catalogs.slice(0, 3)
-              : [];
+        const foundStreamAddons: StreamAddon[] = [];
+        const catalogJobs: Array<Promise<CatalogItem[]>> = [];
 
-            for (const cat of catalogs) {
-              const catUrl = `${baseUrl}/catalog/${encodeURIComponent(cat.type)}/${encodeURIComponent(cat.id)}.json`;
-              const cRes = await fetch(catUrl);
-              if (!cRes.ok) continue;
-              const cData = await cRes.json();
-              const metas: Array<Record<string, unknown>> = Array.isArray(cData?.metas)
-                ? cData.metas.slice(0, 20)
-                : [];
-              metas.forEach((m, idx) => {
-                const id = String(m.id ?? `${cat.id}-${idx}`);
-                const title = String(m.name ?? m.title ?? 'Untitled');
-                if (collected.some((x) => x.id === id && x.title === title)) return;
-                collected.push({
-                  id,
-                  title,
+        for (const result of manifestResults) {
+          if (result.status !== 'fulfilled') continue;
+          const { name, baseUrl, manifest } = result.value;
+
+          const resources: string[] = Array.isArray(manifest?.resources)
+            ? manifest.resources.map((res: unknown) =>
+                typeof res === 'string' ? res : String((res as { name?: string })?.name ?? ''),
+              )
+            : [];
+          const types: string[] = Array.isArray(manifest?.types)
+            ? manifest.types.map((t: unknown) => String(t))
+            : ['movie', 'series'];
+
+          if (resources.includes('stream')) {
+            foundStreamAddons.push({ name, baseUrl, types });
+          }
+
+          const catalogs: Array<{ type: string; id: string; name?: string }> = Array.isArray(
+            manifest?.catalogs,
+          )
+            ? manifest.catalogs.slice(0, 2)
+            : [];
+
+          for (const cat of catalogs) {
+            if (cat.type !== 'movie' && cat.type !== 'series') continue;
+            catalogJobs.push(
+              (async () => {
+                const catUrl = `${baseUrl}/catalog/${encodeURIComponent(cat.type)}/${encodeURIComponent(cat.id)}.json`;
+                const cRes = await fetch(catUrl);
+                if (!cRes.ok) return [];
+                const cData = await cRes.json();
+                const metas: Array<Record<string, unknown>> = Array.isArray(cData?.metas)
+                  ? cData.metas.slice(0, 24)
+                  : [];
+                return metas.map((m, idx) => ({
+                  id: String(m.id ?? `${cat.id}-${idx}`),
+                  title: String(m.name ?? m.title ?? 'Untitled'),
                   year: String(m.releaseInfo ?? m.year ?? '').slice(0, 4) || '—',
                   category: cat.type === 'series' ? 'Series' : 'Movies',
                   rating: m.imdbRating ? String(m.imdbRating) : '—',
-                  duration: cat.name || manifest?.name || row.name,
+                  duration: cat.name || name,
                   quality: 'HD',
-                  description: String(m.description ?? 'Loaded from your connected AuraMovies addon.'),
+                  description: String(m.description ?? 'Loaded from your connected AuraMovies catalog addon.'),
                   gradient: CARD_GRADIENTS[idx % CARD_GRADIENTS.length],
                   poster: typeof m.poster === 'string' ? m.poster : undefined,
-                  addonBaseUrl: baseUrl,
-                  addonType: cat.type,
-                  license: String(manifest?.name ?? row.name),
-                });
-              });
-              if (metas.length > 0) loadedCount += 1;
-            }
-          } catch {
-            // Skip unreachable or CORS-blocked addon gracefully
+                  mediaType: cat.type as 'movie' | 'series',
+                  license: name,
+                }));
+              })(),
+            );
           }
         }
 
+        const settledCatalogs = await Promise.allSettled(catalogJobs);
         if (!active) return;
+
+        const seen = new Set<string>();
+        const collected: CatalogItem[] = [];
+        for (const res of settledCatalogs) {
+          if (res.status !== 'fulfilled') continue;
+          for (const item of res.value) {
+            const key = `${item.category}-${item.id}`;
+            if (seen.has(key)) continue;
+            seen.add(key);
+            collected.push(item);
+          }
+        }
+
+        setStreamAddons(foundStreamAddons);
         setAddonItems(collected);
+
         if (collected.length > 0) {
-          setAddonStatus(`Loaded ${collected.length} titles from your connected addons (${loadedCount} catalogs).`);
+          setAddonStatus(
+            `Loaded ${collected.length} titles · ${foundStreamAddons.length} stream addon${foundStreamAddons.length === 1 ? '' : 's'} ready.`,
+          );
         } else {
-          setAddonStatus('Your addon is saved, but returned no browser-accessible catalogs (CORS or empty catalog).');
+          setAddonStatus(
+            `${foundStreamAddons.length} stream addon${foundStreamAddons.length === 1 ? '' : 's'} connected (add a catalog addon like Cinemeta to browse titles).`,
+          );
         }
       } catch (err) {
         if (active) {
@@ -247,24 +297,34 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
     }
     setDetails(item);
     setStreams([]);
-    if (!item.addonBaseUrl || !item.addonType) return;
+    if (!item.mediaType || streamAddons.length === 0) return;
     setStreamsLoading(true);
     try {
-      const sUrl = `${item.addonBaseUrl}/stream/${encodeURIComponent(item.addonType)}/${encodeURIComponent(item.id)}.json`;
-      const res = await fetch(sUrl);
-      if (res.ok) {
-        const data = await res.json();
-        const list: StreamOption[] = Array.isArray(data?.streams)
-          ? data.streams
-              .filter((s: Record<string, unknown>) => typeof s?.url === 'string')
-              .slice(0, 8)
-              .map((s: Record<string, unknown>, i: number) => ({
-                title: String(s.title ?? s.name ?? `Stream ${i + 1}`),
-                url: String(s.url),
-              }))
-          : [];
-        setStreams(list);
+      const matching = streamAddons.filter((sa) => sa.types.includes(item.mediaType!));
+      const settled = await Promise.allSettled(
+        matching.map(async (sa) => {
+          const sUrl = `${sa.baseUrl}/stream/${encodeURIComponent(item.mediaType!)}/${encodeURIComponent(item.id)}.json`;
+          const res = await fetch(sUrl);
+          if (!res.ok) return [];
+          const data = await res.json();
+          const list: StreamOption[] = Array.isArray(data?.streams)
+            ? data.streams
+                .filter((s: Record<string, unknown>) => typeof s?.url === 'string')
+                .slice(0, 10)
+                .map((s: Record<string, unknown>, i: number) => ({
+                  title: String(s.title ?? s.name ?? `Stream ${i + 1}`).replace(/\n/g, ' · '),
+                  source: sa.name,
+                  url: String(s.url),
+                }))
+            : [];
+          return list;
+        }),
+      );
+      const merged: StreamOption[] = [];
+      for (const r of settled) {
+        if (r.status === 'fulfilled') merged.push(...r.value);
       }
+      setStreams(merged);
     } catch {
       setStreams([]);
     } finally {
@@ -293,7 +353,6 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
 
   return (
     <main className="am-web-page">
-      {/* Spotlight Hero */}
       <section
         className="am-web-hero"
         style={{
@@ -305,7 +364,7 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
         <div className="am-web-hero-scrim" />
         <div className="am-shell am-web-hero-inner">
           <div className="am-chip mono" style={{ marginBottom: '0.9rem' }}>
-            <Sparkles size={13} /> AURAWEB · {addonItems.length > 0 ? 'ADDON SYNC ACTIVE' : 'OPEN CINEMA PLAYER'}
+            <Sparkles size={13} /> AURAWEB · {addonItems.length > 0 ? 'CATALOG & STREAM ADDONS ACTIVE' : 'OPEN CINEMA PLAYER'}
           </div>
           <h1 className="am-web-hero-title">{featured.title}</h1>
           <div className="am-web-meta mono">
@@ -323,7 +382,7 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
               <Play size={16} fill="currentColor" />
               Watch Now
             </button>
-            <button type="button" className="am-btn am-btn-dark-ghost" onClick={() => setDetails(featured)}>
+            <button type="button" className="am-btn am-btn-dark-ghost" onClick={() => openItem(featured)}>
               <Info size={16} />
               More Info
             </button>
@@ -332,15 +391,14 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
       </section>
 
       <section className="am-shell am-web-content">
-        {/* Addon status banner */}
         <div className="am-web-custom" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', fontSize: '0.88rem', color: 'var(--am-stage-muted)' }}>
             <Puzzle size={16} />
             <span>
               {!user
-                ? 'Sign in to load catalogs from your synced Supabase addons.'
+                ? 'Sign in to load catalogs and streams from your synced Supabase addons.'
                 : loadingAddons
-                  ? 'Loading catalogs from your connected addons...'
+                  ? 'Loading catalogs in parallel from your connected addons...'
                   : addonStatus || 'Connected to your AuraMovies account.'}
             </span>
           </div>
@@ -395,30 +453,30 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
         </form>
 
         <div className="am-web-grid-head">
-          <h2>{activeCategory === 'All' ? (addonItems.length > 0 ? 'Your Addon Catalog & Open Films' : 'Trending Open Films') : activeCategory}</h2>
+          <h2>{activeCategory === 'All' ? (addonItems.length > 0 ? 'Movies, Series & Open Films' : 'Trending Open Films') : activeCategory}</h2>
           <span className="mono">{filtered.length} titles</span>
         </div>
 
         <div className="am-web-grid">
           {filtered.map((item) => (
-            <article key={`${item.license}-${item.id}`} className="am-web-card">
+            <article key={`${item.category}-${item.id}`} className="am-web-card">
               <button
                 type="button"
                 className="am-web-poster"
                 style={{
                   background: item.poster
-                    ? `linear-gradient(180deg, rgba(7,8,11,0.12) 0%, rgba(7,8,11,0.9) 100%), url(${item.poster}) center/cover no-repeat`
+                    ? `linear-gradient(180deg, rgba(7,8,11,0.1) 0%, rgba(7,8,11,0.88) 100%), url(${item.poster}) center/cover no-repeat`
                     : item.gradient,
                 }}
                 onClick={() => openItem(item)}
               >
-                <span className="am-web-badge mono">{item.quality}</span>
+                <span className="am-web-badge mono">{item.category}</span>
                 <span className="am-web-rating mono">★ {item.rating}</span>
                 <div className="am-web-play-overlay">
                   <Play size={22} fill="currentColor" />
                 </div>
                 <div className="am-web-poster-text">
-                  <span className="mono">{item.category} · {item.year}</span>
+                  <span className="mono">{item.year}</span>
                   <strong>{item.title}</strong>
                 </div>
               </button>
@@ -443,12 +501,11 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
         </div>
 
         <p className="am-hero-note" style={{ marginTop: '3rem', textAlign: 'center' }}>
-          AuraWeb loads catalogs dynamically from addons saved in your private Supabase account and
-          open-license sample films. AuraMovies does not host or distribute media.
+          AuraWeb loads catalogs and stream links dynamically from addons saved in your private
+          Supabase account. AuraMovies does not host or distribute media.
         </p>
       </section>
 
-      {/* Video Player Modal */}
       {playing && (
         <div className="am-modal-backdrop" onClick={() => setPlaying(null)}>
           <div className="am-web-player-modal" onClick={(e) => e.stopPropagation()}>
@@ -473,7 +530,6 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
         </div>
       )}
 
-      {/* Details & Addon Streams Modal */}
       {details && (
         <div className="am-modal-backdrop" onClick={() => setDetails(null)}>
           <div className="am-modal" onClick={(e) => e.stopPropagation()}>
@@ -490,32 +546,42 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
               {details.description}
             </p>
             <div className="mono" style={{ fontSize: '0.76rem', color: 'var(--am-fg-quiet)', marginTop: '0.75rem' }}>
-              {details.duration} · {details.quality} · ★ {details.rating} · {details.license}
+              {details.duration} · ★ {details.rating} · {details.license}
             </div>
 
             {streamsLoading && (
               <div className="am-auth-notice" style={{ marginTop: '1rem' }}>
-                Checking streams from your addon...
+                Searching {streamAddons.length} connected stream addon{streamAddons.length === 1 ? '' : 's'}…
+              </div>
+            )}
+
+            {!streamsLoading && itemHasNoStreams(details, streams, streamAddons) && (
+              <div className="am-auth-notice" style={{ marginTop: '1rem' }}>
+                No direct streams returned for this title from your connected stream addons.
               </div>
             )}
 
             {streams.length > 0 && (
-              <div style={{ marginTop: '1rem', display: 'grid', gap: '0.5rem' }}>
-                <div className="am-eyebrow mono" style={{ marginBottom: '0.2rem' }}>AVAILABLE STREAMS</div>
+              <div style={{ marginTop: '1rem', display: 'grid', gap: '0.5rem', maxHeight: '14rem', overflowY: 'auto' }}>
+                <div className="am-eyebrow mono" style={{ marginBottom: '0.2rem' }}>
+                  STREAMS ({streams.length})
+                </div>
                 {streams.map((s) => (
                   <button
                     key={s.url}
                     type="button"
                     className="am-btn am-btn-secondary"
-                    style={{ width: '100%', justifyContent: 'flex-start', minHeight: '2.45rem', fontSize: '0.82rem', overflow: 'hidden', textOverflow: 'ellipsis' }}
+                    style={{ width: '100%', justifyContent: 'flex-start', minHeight: '2.55rem', fontSize: '0.8rem', textAlign: 'left' }}
                     onClick={() => {
                       const target = details;
                       setDetails(null);
-                      setPlaying({ ...target, videoUrl: s.url });
+                      setPlaying({ ...target, videoUrl: s.url, license: s.source });
                     }}
                   >
-                    <Play size={14} />
-                    {s.title}
+                    <Play size={14} style={{ flexShrink: 0 }} />
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {s.title}
+                    </span>
                   </button>
                 ))}
               </div>
@@ -551,4 +617,8 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
       )}
     </main>
   );
+}
+
+function itemHasNoStreams(item: CatalogItem, streams: StreamOption[], streamAddons: StreamAddon[]) {
+  return !item.videoUrl && streamAddons.length > 0 && streams.length === 0;
 }
