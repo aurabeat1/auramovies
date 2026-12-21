@@ -32,21 +32,34 @@ import {
   type Release,
 } from './data';
 
-function AuraLogo({ size = 24 }: { size?: number }) {
+function AuraLogo({ size = 32 }: { size?: number }) {
   return (
-    <img
-      src="/auramovies-logo.jpg"
-      alt="AuraMovies"
-      width={size}
-      height={size}
+    <span
       style={{
         width: size,
         height: size,
-        borderRadius: Math.max(6, Math.round(size * 0.24)),
-        objectFit: 'cover',
-        display: 'block',
+        borderRadius: '999px',
+        overflow: 'hidden',
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexShrink: 0,
       }}
-    />
+    >
+      <img
+        src="/auramovies-logo.jpg"
+        alt="AuraMovies"
+        width={size}
+        height={size}
+        style={{
+          width: '100%',
+          height: '100%',
+          objectFit: 'cover',
+          transform: 'scale(1.65)',
+          display: 'block',
+        }}
+      />
+    </span>
   );
 }
 
@@ -180,7 +193,7 @@ export default function App() {
               navigate('/');
             }}
           >
-            <AuraLogo size={24} />
+            <AuraLogo size={32} />
             <span>auramovies</span>
           </a>
 
