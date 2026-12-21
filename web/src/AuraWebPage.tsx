@@ -361,12 +361,21 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
           return;
         }
 
+        const sortedRows = rows
+          .map((r) => ({ name: String(r.name), url: String(r.manifest_url || '').trim() }))
+          .filter((r) => r.url.endsWith('.json'))
+          .sort((a, b) => {
+            const score = (x: { name: string; url: string }) => {
+              const s = `${x.name} ${x.url}`.toLowerCase();
+              if (/(cinemeta|plavio|archive)/.test(s)) return 0;
+              if (/(sub|subtitle|rating|imdb|tmdb|mdblist|trakt|simkl|letterbox|serializd|radio|list|order|stinger|clockrr)/.test(s)) return 2;
+              return 1;
+            };
+            return score(a) - score(b);
+          });
+
         const manifestResults = await Promise.allSettled(
-          rows
-            .map((r) => ({ name: String(r.name), url: String(r.manifest_url || '').trim() }))
-            .filter((r) => r.url.endsWith('.json'))
-            .slice(0, 18)
-            .map(async (r) => {
+          sortedRows.map(async (r) => {
               const controller = new AbortController();
               const timer = setTimeout(() => controller.abort(), 4000);
               try {

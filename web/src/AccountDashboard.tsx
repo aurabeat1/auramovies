@@ -536,7 +536,7 @@ export default function AccountDashboard({ user, onNavigate }: AccountDashboardP
             {tab === 'addons' && (
               <section>
                 <div className="am-eyebrow mono">ADDONS &amp; MANIFESTS · CLOUD SYNCED</div>
-                <h1 className="am-dash-title">Your addons.</h1>
+                <h1 className="am-dash-title">Your addons ({addons.length}).</h1>
                 <p className="am-dash-email" style={{ marginTop: '0.4rem' }}>
                   Install catalog and stream addon manifest URLs to sync across your screens.
                 </p>

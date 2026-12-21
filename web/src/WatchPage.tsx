@@ -175,16 +175,26 @@ export default function WatchPage({ user, mediaType, mediaId, onNavigate }: Watc
     const loadAddons = async () => {
       const { data: rows } = await client
         .from('user_addons')
-        .select('name, manifest_url, enabled')
-        .eq('enabled', true);
+        .select('name, manifest_url, enabled, created_at')
+        .eq('enabled', true)
+        .order('created_at', { ascending: true });
       if (!active || !rows) return;
 
+      // Prioritize user/stream addons first (not metadata/subtitle-only packs)
+      const candidates = rows
+        .map((r) => ({ name: String(r.name), url: String(r.manifest_url || '').trim() }))
+        .filter((r) => r.url.endsWith('.json'))
+        .sort((a, b) => {
+          const score = (x: { name: string; url: string }) => {
+            const s = `${x.name} ${x.url}`.toLowerCase();
+            if (/(sub|subtitle|rating|imdb|tmdb|mdblist|trakt|simkl|letterbox|serializd|radio|catalog|list|order|stinger|clockrr)/.test(s)) return 1;
+            return 0;
+          };
+          return score(a) - score(b);
+        });
+
       const settled = await Promise.allSettled(
-        rows
-          .map((r) => ({ name: String(r.name), url: String(r.manifest_url || '').trim() }))
-          .filter((r) => r.url.endsWith('.json'))
-          .slice(0, 20)
-          .map(async (r) => {
+        candidates.map(async (r) => {
             const controller = new AbortController();
             const timer = setTimeout(() => controller.abort(), 4000);
             try {
