@@ -271,8 +271,21 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
     setDetails(playing);
   };
 
-  // Always load real Movies & Series catalogs immediately from Cinemeta (no login wait)
+  // Instant cached Movies & Series catalog from Cinemeta (0ms repeat load)
   useEffect(() => {
+    const cacheKey = 'am-cinemeta-top-v1';
+    try {
+      const cached = localStorage.getItem(cacheKey);
+      if (cached) {
+        const parsed = JSON.parse(cached) as CatalogItem[];
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setAddonItems(parsed);
+        }
+      }
+    } catch {
+      // ignore cache read error
+    }
+
     let active = true;
     const loadDefaultCatalogs = async () => {
       try {
@@ -322,7 +335,12 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
           });
         }
         if (baseItems.length > 0) {
-          setAddonItems((prev) => (prev.length > 0 ? prev : baseItems));
+          setAddonItems(baseItems);
+          try {
+            localStorage.setItem(cacheKey, JSON.stringify(baseItems));
+          } catch {
+            // ignore quota error
+          }
         }
       } catch {
         // fallback stays DEMO_CATALOG
@@ -334,6 +352,7 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
     };
   }, []);
 
+  // Lightweight addon count check (no 140+ manifest storm on the catalog grid!)
   useEffect(() => {
     const client = supabase;
     if (!user || !client) {
@@ -343,151 +362,19 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
     }
 
     let active = true;
-    const loadFromUserAddons = async () => {
-      setLoadingAddons(true);
-      setAddonStatus(null);
-      try {
-        const { data: rows, error } = await client
-          .from('user_addons')
-          .select('name, manifest_url, enabled')
-          .eq('enabled', true);
-
-        if (error) throw error;
-        if (!active) return;
-
-        if (!rows || rows.length === 0) {
-          setAddonItems([]);
-          setStreamAddons([]);
-          setAddonStatus('No enabled addons yet. Add one in Account → Addons.');
-          return;
-        }
-
-        const sortedRows = rows
-          .map((r) => ({ name: String(r.name), url: String(r.manifest_url || '').trim() }))
-          .filter((r) => r.url.endsWith('.json'))
-          .sort((a, b) => {
-            const score = (x: { name: string; url: string }) => {
-              const s = `${x.name} ${x.url}`.toLowerCase();
-              if (/(cinemeta|plavio|archive)/.test(s)) return 0;
-              if (/(sub|subtitle|rating|imdb|tmdb|mdblist|trakt|simkl|letterbox|serializd|radio|list|order|stinger|clockrr)/.test(s)) return 2;
-              return 1;
-            };
-            return score(a) - score(b);
-          });
-
-        const manifestResults = await Promise.allSettled(
-          sortedRows.map(async (r) => {
-              const controller = new AbortController();
-              const timer = setTimeout(() => controller.abort(), 4000);
-              try {
-                const res = await fetch(r.url, { signal: controller.signal });
-                if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                const manifest = await res.json();
-                return {
-                  name: String(manifest?.name ?? r.name),
-                  baseUrl: r.url.replace(/\/manifest\.json$/i, ''),
-                  manifest,
-                };
-              } finally {
-                clearTimeout(timer);
-              }
-            }),
-        );
-
-        const foundStreamAddons: StreamAddon[] = [];
-        const catalogJobs: Array<Promise<CatalogItem[]>> = [];
-
-        for (const result of manifestResults) {
-          if (result.status !== 'fulfilled') continue;
-          const { name, baseUrl, manifest } = result.value;
-
-          const resources: string[] = Array.isArray(manifest?.resources)
-            ? manifest.resources.map((res: unknown) =>
-                typeof res === 'string' ? res : String((res as { name?: string })?.name ?? ''),
-              )
-            : [];
-          const types: string[] = Array.isArray(manifest?.types)
-            ? manifest.types.map((t: unknown) => String(t))
-            : ['movie', 'series'];
-
-          if (resources.includes('stream')) {
-            foundStreamAddons.push({ name, baseUrl, types });
-          }
-
-          const catalogs: Array<{ type: string; id: string; name?: string }> = Array.isArray(
-            manifest?.catalogs,
-          )
-            ? manifest.catalogs.slice(0, 2)
-            : [];
-
-          for (const cat of catalogs) {
-            if (cat.type !== 'movie' && cat.type !== 'series') continue;
-            catalogJobs.push(
-              (async () => {
-                const catUrl = `${baseUrl}/catalog/${encodeURIComponent(cat.type)}/${encodeURIComponent(cat.id)}.json`;
-                const cRes = await fetch(catUrl);
-                if (!cRes.ok) return [];
-                const cData = await cRes.json();
-                const metas: Array<Record<string, unknown>> = Array.isArray(cData?.metas)
-                  ? cData.metas
-                  : [];
-                return metas.map((m, idx) => ({
-                  id: String(m.id ?? `${cat.id}-${idx}`),
-                  title: String(m.name ?? m.title ?? 'Untitled'),
-                  year: String(m.releaseInfo ?? m.year ?? '').slice(0, 4) || '—',
-                  category: cat.type === 'series' ? 'Series' : 'Movies',
-                  rating: m.imdbRating ? String(m.imdbRating) : '—',
-                  duration: cat.name || name,
-                  quality: 'HD',
-                  description: String(m.description ?? 'Loaded from your connected AuraMovies catalog addon.'),
-                  gradient: CARD_GRADIENTS[idx % CARD_GRADIENTS.length],
-                  poster: typeof m.poster === 'string' ? m.poster : undefined,
-                  mediaType: cat.type as 'movie' | 'series',
-                  catalogBaseUrl: baseUrl,
-                  license: name,
-                }));
-              })(),
-            );
-          }
-        }
-
-        const settledCatalogs = await Promise.allSettled(catalogJobs);
-        if (!active) return;
-
-        const seen = new Set<string>();
-        const collected: CatalogItem[] = [];
-        for (const res of settledCatalogs) {
-          if (res.status !== 'fulfilled') continue;
-          for (const item of res.value) {
-            const key = `${item.category}-${item.id}`;
-            if (seen.has(key)) continue;
-            seen.add(key);
-            collected.push(item);
-          }
-        }
-
-        setStreamAddons(foundStreamAddons);
-        setAddonItems(collected);
-
-        if (collected.length > 0) {
-          setAddonStatus(
-            `Loaded ${collected.length} titles · ${foundStreamAddons.length} stream addon${foundStreamAddons.length === 1 ? '' : 's'} ready.`,
-          );
-        } else {
-          setAddonStatus(
-            `${foundStreamAddons.length} stream addon${foundStreamAddons.length === 1 ? '' : 's'} connected.`,
-          );
-        }
-      } catch (err) {
-        if (active) {
-          setAddonStatus(err instanceof Error ? err.message : 'Could not load user addons.');
-        }
-      } finally {
-        if (active) setLoadingAddons(false);
+    const loadCount = async () => {
+      const { count } = await client
+        .from('user_addons')
+        .select('id', { count: 'exact', head: true })
+        .eq('enabled', true);
+      if (!active) return;
+      if (count && count > 0) {
+        setAddonStatus(`${count} addons synced · click any movie to load all streams fast.`);
+      } else {
+        setAddonStatus('No enabled addons yet. Add one in Account → Addons.');
       }
     };
-
-    loadFromUserAddons();
+    loadCount();
     return () => {
       active = false;
     };
