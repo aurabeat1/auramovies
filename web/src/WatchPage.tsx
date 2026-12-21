@@ -48,6 +48,7 @@ interface StreamOption {
   source: string;
   url: string;
   quality: '4K' | '1080p' | '720p' | '480p' | 'HLS' | 'HD';
+  browserReady: boolean;
 }
 
 interface StreamAddon {
@@ -66,6 +67,17 @@ function detectQuality(text: string, url: string): StreamOption['quality'] {
   if (/(480p|360p|sd)/.test(s)) return '480p';
   if (/\.m3u8/.test(s)) return 'HLS';
   return 'HD';
+}
+
+function isBrowserReady(text: string, url: string): boolean {
+  const s = `${text} ${url}`.toLowerCase();
+  if (/(\.mkv\b|hevc|x265|h\.?265|ac3|eac3|e-ac-3|dd5\.1|dts|truehd|atmos)/.test(s)) {
+    return false;
+  }
+  if (/(\.mp4\b|\.webm\b|\.m3u8\b|\/hls\b|h\.?264|x264|avc)/.test(s)) {
+    return true;
+  }
+  return false;
 }
 
 export default function WatchPage({ user, mediaType, mediaId, onNavigate }: WatchPageProps) {
@@ -237,6 +249,7 @@ export default function WatchPage({ user, mediaType, mediaId, onNavigate }: Watc
                       title,
                       url,
                       quality: detectQuality(`${source} ${title}`, url),
+                      browserReady: isBrowserReady(`${source} ${title}`, url),
                     };
                   })
               : [];
@@ -247,6 +260,7 @@ export default function WatchPage({ user, mediaType, mediaId, onNavigate }: Watc
         for (const r of settled) {
           if (r.status === 'fulfilled') merged.push(...r.value);
         }
+        merged.sort((a, b) => Number(b.browserReady) - Number(a.browserReady));
         setStreams(merged);
       } finally {
         if (active) setLoadingStreams(false);
@@ -321,14 +335,16 @@ export default function WatchPage({ user, mediaType, mediaId, onNavigate }: Watc
 
   const qualities = useMemo(() => {
     const q = new Set<string>(['All']);
+    if (streams.some((s) => s.browserReady)) q.add('Web Ready');
     streams.forEach((s) => q.add(s.quality));
     return Array.from(q);
   }, [streams]);
 
-  const filteredStreams = useMemo(
-    () => (qualityFilter === 'All' ? streams : streams.filter((s) => s.quality === qualityFilter)),
-    [streams, qualityFilter],
-  );
+  const filteredStreams = useMemo(() => {
+    if (qualityFilter === 'All') return streams;
+    if (qualityFilter === 'Web Ready') return streams.filter((s) => s.browserReady);
+    return streams.filter((s) => s.quality === qualityFilter);
+  }, [streams, qualityFilter]);
 
   const copyUrl = async (url: string) => {
     try {
@@ -482,8 +498,18 @@ export default function WatchPage({ user, mediaType, mediaId, onNavigate }: Watc
             </div>
 
             {playError && (
-              <div style={{ padding: '0.85rem 1.25rem', fontSize: '0.84rem', color: '#fca5a5', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
-                Browser couldn&apos;t decode this codec directly (MKV/HEVC/CORS). Click <strong>VLC</strong>, <strong>Open</strong>, or <strong>Copy</strong> above.
+              <div style={{ padding: '1rem 1.25rem', fontSize: '0.84rem', color: '#fca5a5', borderTop: '1px solid rgba(255,255,255,0.1)', display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span>
+                  This stream uses a codec/container browsers can&apos;t decode (MKV/HEVC/AC3) or blocks CORS.
+                </span>
+                <div style={{ display: 'flex', gap: '0.45rem' }}>
+                  <a href={`vlc://${activeStream.url}`} className="am-btn am-btn-light" style={{ minHeight: '2.1rem', paddingInline: '0.85rem', fontSize: '0.78rem' }}>
+                    <Play size={12} fill="currentColor" /> Open in VLC
+                  </a>
+                  <a href={activeStream.url} target="_blank" rel="noreferrer" className="am-btn am-btn-dark-ghost" style={{ minHeight: '2.1rem', paddingInline: '0.85rem', fontSize: '0.78rem' }}>
+                    <ExternalLink size={12} /> Open Stream
+                  </a>
+                </div>
               </div>
             )}
           </div>
@@ -601,6 +627,16 @@ export default function WatchPage({ user, mediaType, mediaId, onNavigate }: Watc
               >
                 <span className="am-chip mono" style={{ minWidth: '3.6rem', justifyContent: 'center' }}>
                   {s.quality}
+                </span>
+                <span
+                  className="am-chip mono"
+                  style={{
+                    fontSize: '0.66rem',
+                    borderColor: s.browserReady ? 'rgba(16,185,129,0.5)' : 'rgba(245,158,11,0.4)',
+                    color: s.browserReady ? '#6ee7b7' : '#fcd34d',
+                  }}
+                >
+                  {s.browserReady ? 'WEB OK' : 'VLC / APP'}
                 </span>
                 <div style={{ flex: '1 1 16rem', minWidth: 0 }}>
                   <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>{s.source}</div>
