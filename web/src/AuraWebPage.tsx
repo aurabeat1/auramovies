@@ -154,6 +154,7 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
   const [subtitleTracks, setSubtitleTracks] = useState<Array<{ label: string; src: string }>>([]);
   const [activeSubtitle, setActiveSubtitle] = useState<string>('');
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const searchCacheRef = useRef<Map<string, CatalogItem[]>>(new Map());
 
   const progressKey = playing ? `am-prog-${playing.id}-${selectedEp ?? 'movie'}` : null;
 
@@ -492,27 +493,40 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
     };
   }, [user]);
 
-  // Live remote search via Cinemeta when user types 2+ chars
+  // Ultra-fast cached live search via Cinemeta with AbortController
   useEffect(() => {
     const q = query.trim();
+    const key = q.toLowerCase();
     if (q.length < 2) {
       setSearchResults([]);
       setSearching(false);
       return;
     }
 
+    const cached = searchCacheRef.current.get(key);
+    if (cached) {
+      setSearchResults(cached);
+      setSearching(false);
+      return;
+    }
+
+    const controller = new AbortController();
     let cancelled = false;
     const timer = setTimeout(async () => {
       setSearching(true);
       try {
         const [moviesRes, seriesRes] = await Promise.allSettled([
-          fetch(`${CINEMETA_BASE}/catalog/movie/top/search=${encodeURIComponent(q)}.json`).then((r) => r.json()),
-          fetch(`${CINEMETA_BASE}/catalog/series/top/search=${encodeURIComponent(q)}.json`).then((r) => r.json()),
+          fetch(`${CINEMETA_BASE}/catalog/movie/top/search=${encodeURIComponent(q)}.json`, {
+            signal: controller.signal,
+          }).then((r) => r.json()),
+          fetch(`${CINEMETA_BASE}/catalog/series/top/search=${encodeURIComponent(q)}.json`, {
+            signal: controller.signal,
+          }).then((r) => r.json()),
         ]);
         if (cancelled) return;
         const out: CatalogItem[] = [];
         if (moviesRes.status === 'fulfilled' && Array.isArray(moviesRes.value?.metas)) {
-          moviesRes.value.metas.slice(0, 12).forEach((m: Record<string, unknown>, idx: number) => {
+          moviesRes.value.metas.slice(0, 18).forEach((m: Record<string, unknown>, idx: number) => {
             out.push({
               id: String(m.id),
               title: String(m.name ?? 'Untitled'),
@@ -531,7 +545,7 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
           });
         }
         if (seriesRes.status === 'fulfilled' && Array.isArray(seriesRes.value?.metas)) {
-          seriesRes.value.metas.slice(0, 12).forEach((m: Record<string, unknown>, idx: number) => {
+          seriesRes.value.metas.slice(0, 18).forEach((m: Record<string, unknown>, idx: number) => {
             out.push({
               id: String(m.id),
               title: String(m.name ?? 'Untitled'),
@@ -549,16 +563,18 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
             });
           });
         }
+        searchCacheRef.current.set(key, out);
         setSearchResults(out);
       } catch {
         if (!cancelled) setSearchResults([]);
       } finally {
         if (!cancelled) setSearching(false);
       }
-    }, 350);
+    }, 120);
 
     return () => {
       cancelled = true;
+      controller.abort();
       clearTimeout(timer);
     };
   }, [query]);
