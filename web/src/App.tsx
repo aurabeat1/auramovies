@@ -187,7 +187,7 @@ export default function App() {
               Home
             </a>
             <a
-              href="#supporters"
+              href="/#supporters"
               className="am-nav-link"
               onClick={(e) => {
                 e.preventDefault();
@@ -197,7 +197,7 @@ export default function App() {
               Supporter
             </a>
             <a
-              href="#open"
+              href="/#open"
               className="am-nav-link"
               onClick={(e) => {
                 e.preventDefault();
