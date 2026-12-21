@@ -65,8 +65,16 @@ export default function App() {
     supabase.auth.getSession().then(({ data }) => {
       setUser(data.session?.user ?? null);
     });
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       setUser(session?.user ?? null);
+      if (
+        event === 'SIGNED_IN' &&
+        (window.location.pathname === '/account/login' ||
+          window.location.pathname === '/account/signup')
+      ) {
+        window.history.replaceState({}, '', '/account');
+        setPathname('/account');
+      }
     });
     return () => {
       listener.subscription.unsubscribe();

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import type { User } from '@supabase/supabase-js';
+import AccountDashboard from './AccountDashboard';
 import { isSupabaseConfigured, supabase } from './supabase';
 
 export type AuthMode = 'login' | 'signup' | 'reset';
@@ -17,65 +18,8 @@ export default function AuthPage({ mode, user, onNavigate }: AuthPageProps) {
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
-  const handleSignOut = async () => {
-    if (!supabase) return;
-    setLoading(true);
-    setError(null);
-    const { error: signOutError } = await supabase.auth.signOut();
-    setLoading(false);
-    if (signOutError) {
-      setError(signOutError.message);
-      return;
-    }
-    onNavigate('/account/login');
-  };
-
   if (user) {
-    return (
-      <main className="am-auth-page">
-        <section className="am-auth-shell" aria-labelledby="account-heading">
-          <h1 id="account-heading" className="am-auth-title">
-            Your account.
-          </h1>
-          <p className="am-auth-subtitle">
-            Signed in as <strong>{user.email}</strong>
-          </p>
-
-          <div className="am-auth-notice" style={{ marginTop: '1.75rem' }}>
-            Your AuraMovies account is active. Synced integrations, collections, watch progress,
-            and library settings are connected to this email.
-          </div>
-
-          {error && (
-            <div className="am-auth-notice am-auth-error" role="alert">
-              {error}
-            </div>
-          )}
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginTop: '1.75rem' }}>
-            <button
-              type="button"
-              className="am-btn am-btn-primary am-auth-submit"
-              onClick={() => onNavigate('/')}
-            >
-              Back to home
-            </button>
-            <button
-              type="button"
-              className="am-btn am-btn-secondary am-auth-submit"
-              disabled={loading}
-              onClick={handleSignOut}
-            >
-              {loading ? 'Signing out...' : 'Log out'}
-            </button>
-          </div>
-
-          <p className="am-auth-note">
-            Your account stores sync data and settings. AuraMovies does not host or provide media.
-          </p>
-        </section>
-      </main>
-    );
+    return <AccountDashboard user={user} onNavigate={onNavigate} />;
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
