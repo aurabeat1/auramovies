@@ -61,13 +61,22 @@ const CINEMETA_BASE = 'https://v3-cinemeta.strem.io';
 
 function detectQuality(text: string, url: string): StreamOption['quality'] {
   const s = `${text} ${url}`.toLowerCase();
-  if (/(2160p|4k|uhd)/.test(s)) return '4K';
-  if (/1080p/.test(s)) return '1080p';
-  if (/720p/.test(s)) return '720p';
-  if (/(480p|360p|sd)/.test(s)) return '480p';
+  if (/(2160p|4k|uhd|1600p)/.test(s)) return '4K';
+  if (/(1080p|fhd|full\s*hd)/.test(s)) return '1080p';
+  if (/(720p|\bhd\b)/.test(s)) return '720p';
+  if (/(540p|480p|360p|\bsd\b)/.test(s)) return '480p';
   if (/\.m3u8/.test(s)) return 'HLS';
   return 'HD';
 }
+
+const QUALITY_RANK: Record<StreamOption['quality'], number> = {
+  '4K': 0,
+  '1080p': 1,
+  '720p': 2,
+  '480p': 3,
+  HLS: 4,
+  HD: 5,
+};
 
 function isBrowserReady(text: string, url: string): boolean {
   const s = `${text} ${url}`.toLowerCase();
@@ -255,6 +264,7 @@ export default function WatchPage({ user, mediaType, mediaId, onNavigate }: Watc
   // Fetch all streams progressively (show each addon's results immediately!)
   const streamTargetId = mediaType === 'series' ? selectedEpId : mediaId;
   useEffect(() => {
+    setQualityFilter('All');
     if (!streamTargetId || streamAddons.length === 0) {
       setStreams([]);
       return;
@@ -300,7 +310,11 @@ export default function WatchPage({ user, mediaType, mediaId, onNavigate }: Watc
           setStreams((prev) => {
             const seen = new Set(prev.map((x) => x.url));
             const next = [...prev, ...found.filter((f) => !seen.has(f.url))];
-            next.sort((a, b) => Number(b.browserReady) - Number(a.browserReady));
+            next.sort((a, b) => {
+              const readyDiff = Number(b.browserReady) - Number(a.browserReady);
+              if (readyDiff !== 0) return readyDiff;
+              return QUALITY_RANK[a.quality] - QUALITY_RANK[b.quality];
+            });
             return next;
           });
         }
@@ -385,11 +399,17 @@ export default function WatchPage({ user, mediaType, mediaId, onNavigate }: Watc
     [episodes, selectedSeason],
   );
 
-  const qualities = useMemo(() => {
-    const q = new Set<string>(['All']);
-    if (streams.some((s) => s.browserReady)) q.add('Web Ready');
-    streams.forEach((s) => q.add(s.quality));
-    return Array.from(q);
+  const qualityTabs = useMemo(() => {
+    const order = ['All', 'Web Ready', '4K', '1080p', '720p', '480p', 'HLS'];
+    return order.map((key) => {
+      const count =
+        key === 'All'
+          ? streams.length
+          : key === 'Web Ready'
+            ? streams.filter((s) => s.browserReady).length
+            : streams.filter((s) => s.quality === key).length;
+      return { key, count };
+    }).filter((t) => t.key === 'All' || t.key === 'Web Ready' || t.count > 0 || ['4K', '1080p', '720p', '480p'].includes(t.key));
   }, [streams]);
 
   const filteredStreams = useMemo(() => {
@@ -627,14 +647,14 @@ export default function WatchPage({ user, mediaType, mediaId, onNavigate }: Watc
           <div className="am-web-grid-head" style={{ marginTop: 0, flexWrap: 'wrap', gap: '0.75rem' }}>
             <h2>Available Qualities &amp; Streams ({filteredStreams.length})</h2>
             <div className="am-web-cats">
-              {qualities.map((q) => (
+              {qualityTabs.map((t) => (
                 <button
-                  key={q}
+                  key={t.key}
                   type="button"
-                  className={`am-web-cat${qualityFilter === q ? ' active' : ''}`}
-                  onClick={() => setQualityFilter(q)}
+                  className={`am-web-cat${qualityFilter === t.key ? ' active' : ''}`}
+                  onClick={() => setQualityFilter(t.key)}
                 >
-                  {q}
+                  {t.key} ({t.count})
                 </button>
               ))}
             </div>
