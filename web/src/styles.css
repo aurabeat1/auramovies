@@ -1079,3 +1079,149 @@ button {
   align-items: center;
   justify-content: center;
 }
+
+/* ==================== Dark Mode Tokens ==================== */
+html.dark {
+  --am-bg: #121212;
+  --am-panel: #191919;
+  --am-panel-raised: #222222;
+  --am-line: rgba(255, 255, 255, 0.12);
+  --am-line-soft: rgba(255, 255, 255, 0.07);
+  --am-fg: #f6f7f9;
+  --am-fg-muted: rgba(246, 247, 249, 0.64);
+  --am-fg-quiet: rgba(246, 247, 249, 0.56);
+  --am-action: #f6f7f9;
+  --am-action-fg: #121212;
+  --am-shadow-primary: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 26px -14px rgba(0, 0, 0, 0.7);
+}
+
+/* ==================== Auth Pages (/account/login) ==================== */
+.am-auth-page {
+  min-height: 100vh;
+  background: var(--am-bg);
+  color: var(--am-fg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6.5rem var(--am-gutter) 4rem;
+}
+
+.am-auth-shell {
+  width: 100%;
+  max-width: 28rem;
+  margin-inline: auto;
+}
+
+.am-auth-title {
+  margin: 0;
+  font-size: clamp(2rem, 1.75rem + 1.5vw, 2.75rem);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  color: var(--am-fg);
+  font-variant-numeric: tabular-nums;
+}
+
+.am-auth-subtitle {
+  margin: 0.75rem 0 0;
+  font-size: 1rem;
+  line-height: 1.55;
+  color: var(--am-fg-muted);
+}
+
+.am-auth-form {
+  margin-top: 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+.am-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.am-label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--am-fg-muted);
+}
+
+.am-input {
+  width: 100%;
+  height: 3rem;
+  padding-inline: 0.95rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--am-line);
+  background: var(--am-panel-raised);
+  color: var(--am-fg);
+  font-size: 1rem;
+  font-family: inherit;
+  outline: none;
+  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.am-input::placeholder {
+  color: var(--am-fg-quiet);
+}
+
+.am-input:hover {
+  border-color: color-mix(in srgb, var(--am-fg) 24%, transparent);
+}
+
+.am-input:focus {
+  background: var(--am-panel);
+  border-color: var(--am-fg);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--am-fg) 8%, transparent);
+}
+
+.am-auth-aux {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: -0.25rem;
+  font-size: 0.875rem;
+}
+
+.am-text-link {
+  color: var(--am-fg);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--am-fg) 28%, transparent);
+  text-underline-offset: 0.22em;
+  transition: text-decoration-color 0.15s ease;
+}
+
+.am-text-link:hover {
+  text-decoration-color: var(--am-fg);
+}
+
+.am-auth-submit {
+  width: 100%;
+  height: 3rem;
+  margin-top: 0.25rem;
+}
+
+.am-auth-notice {
+  margin-top: 1rem;
+  padding: 0.85rem 1rem;
+  border-radius: 0.75rem;
+  background: var(--am-panel-raised);
+  border: 1px solid var(--am-line);
+  color: var(--am-fg-muted);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.am-auth-prompt {
+  margin: 1.5rem 0 0;
+  font-size: 0.875rem;
+  color: var(--am-fg-quiet);
+}
+
+.am-auth-note {
+  margin: 1.75rem 0 0;
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  color: var(--am-fg-quiet);
+}

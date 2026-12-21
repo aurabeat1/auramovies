@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Check,
   Download,
@@ -6,11 +6,14 @@ import {
   Github,
   Menu,
   Monitor,
+  Moon,
   Play,
   Smartphone,
+  Sun,
   Tv,
   X,
 } from 'lucide-react';
+import AuthPage, { type AuthMode } from './AuthPage';
 import {
   CONTRIBUTORS,
   GITHUB_URL,
@@ -47,10 +50,64 @@ function AuraLogo({ size = 24 }: { size?: number }) {
 }
 
 export default function App() {
+  const [pathname, setPathname] = useState(() => window.location.pathname);
+  const [darkMode, setDarkMode] = useState(() => localStorage.getItem('am-theme') === 'dark');
   const [activeTab, setActiveTab] = useState<PlatformKey>('phone');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [selectedContributor, setSelectedContributor] = useState<Contributor | null>(null);
   const [selectedRelease, setSelectedRelease] = useState<Release | null>(null);
+
+  useEffect(() => {
+    const onPopState = () => setPathname(window.location.pathname);
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', darkMode);
+    localStorage.setItem('am-theme', darkMode ? 'dark' : 'light');
+  }, [darkMode]);
+
+  const navigate = (to: string) => {
+    if (to.startsWith('#')) {
+      if (pathname !== '/') {
+        window.history.pushState({}, '', '/');
+        setPathname('/');
+        setTimeout(() => {
+          document.getElementById(to.slice(1))?.scrollIntoView({ behavior: 'smooth' });
+        }, 40);
+      } else {
+        document.getElementById(to.slice(1))?.scrollIntoView({ behavior: 'smooth' });
+      }
+      setMobileMenuOpen(false);
+      return;
+    }
+    window.history.pushState({}, '', to);
+    setPathname(to);
+    setMobileMenuOpen(false);
+    window.scrollTo({ top: 0 });
+  };
+
+  const authMode: AuthMode | null =
+    pathname === '/account/signup'
+      ? 'signup'
+      : pathname === '/account/reset-password'
+        ? 'reset'
+        : pathname === '/account' || pathname === '/account/login'
+          ? 'login'
+          : null;
+
+  useEffect(() => {
+    if (authMode === 'login') {
+      document.title = 'Log in | AuraMovies';
+    } else if (authMode === 'signup') {
+      document.title = 'Create account | AuraMovies';
+    } else if (authMode === 'reset') {
+      document.title = 'Reset password | AuraMovies';
+    } else {
+      document.title = 'AuraMovies - Watch your library, anywhere';
+    }
+  }, [authMode]);
 
   const currentTab = PLATFORM_TABS.find((t) => t.key === activeTab) ?? PLATFORM_TABS[0];
 
@@ -72,15 +129,49 @@ export default function App() {
       {/* Floating Glass Pill Header */}
       <header className="am-header-wrap">
         <div className="am-header-pill">
-          <a href="#top" className="am-brand">
+          <a
+            href="/"
+            className="am-brand"
+            onClick={(e) => {
+              e.preventDefault();
+              navigate('/');
+            }}
+          >
             <AuraLogo size={24} />
             <span>auramovies</span>
           </a>
 
           <nav className="am-nav-links" aria-label="Primary">
-            <a href="#top" className="am-nav-link active">Home</a>
-            <a href="#supporters" className="am-nav-link">Supporter</a>
-            <a href="#open" className="am-nav-link">News</a>
+            <a
+              href="/"
+              className={`am-nav-link${!authMode ? ' active' : ''}`}
+              onClick={(e) => {
+                e.preventDefault();
+                navigate('/');
+              }}
+            >
+              Home
+            </a>
+            <a
+              href="#supporters"
+              className="am-nav-link"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate('#supporters');
+              }}
+            >
+              Supporter
+            </a>
+            <a
+              href="#open"
+              className="am-nav-link"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate('#open');
+              }}
+            >
+              News
+            </a>
           </nav>
 
           <div className="am-nav-actions">
@@ -93,7 +184,25 @@ export default function App() {
             >
               <Github size={18} />
             </a>
-            <a href="#get" className="am-login-btn">Log in</a>
+            <button
+              type="button"
+              className="am-icon-btn"
+              style={{ border: 0, background: 'transparent' }}
+              aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+              onClick={() => setDarkMode((v) => !v)}
+            >
+              {darkMode ? <Sun size={18} /> : <Moon size={18} />}
+            </button>
+            <a
+              href="/account/login"
+              className="am-login-btn"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate('/account/login');
+              }}
+            >
+              Log in
+            </a>
           </div>
 
           <button
@@ -109,17 +218,21 @@ export default function App() {
 
       {mobileMenuOpen && (
         <div className="am-mobile-drawer">
-          <a href="#top" onClick={() => setMobileMenuOpen(false)}>Home</a>
-          <a href="#get" onClick={() => setMobileMenuOpen(false)}>Downloads</a>
-          <a href="#supporters" onClick={() => setMobileMenuOpen(false)}>Supporter</a>
-          <a href="#open" onClick={() => setMobileMenuOpen(false)}>News</a>
+          <a href="/" onClick={(e) => { e.preventDefault(); navigate('/'); }}>Home</a>
+          <a href="#get" onClick={(e) => { e.preventDefault(); navigate('#get'); }}>Downloads</a>
+          <a href="#supporters" onClick={(e) => { e.preventDefault(); navigate('#supporters'); }}>Supporter</a>
+          <a href="#open" onClick={(e) => { e.preventDefault(); navigate('#open'); }}>News</a>
+          <a href="/account/login" onClick={(e) => { e.preventDefault(); navigate('/account/login'); }}>Log in</a>
           <a href={GITHUB_URL} target="_blank" rel="noreferrer" onClick={() => setMobileMenuOpen(false)}>
             GitHub
           </a>
         </div>
       )}
 
-      {/* Hero Stage */}
+      {authMode ? (
+        <AuthPage mode={authMode} onNavigate={navigate} />
+      ) : (
+      /* Hero Stage */
       <main id="top">
         <section className="am-stage am-hero">
           <div className="am-shell">
@@ -638,6 +751,7 @@ export default function App() {
           </div>
         </footer>
       </main>
+      )}
 
       {/* Contributor Modal */}
       {selectedContributor && (
