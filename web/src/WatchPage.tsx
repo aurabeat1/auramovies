@@ -164,13 +164,26 @@ export default function WatchPage({ user, mediaType, mediaId, onNavigate }: Watc
     };
   }, [mediaType, mediaId]);
 
-  // Load user's stream addons from Supabase
+  // Load user's stream addons from Supabase (cached for instant startup)
   useEffect(() => {
     const client = supabase;
     if (!user || !client) {
       setStreamAddons([]);
       return;
     }
+    const cacheKey = `am-stream-addons-${user.id}`;
+    try {
+      const cached = localStorage.getItem(cacheKey);
+      if (cached) {
+        const parsed = JSON.parse(cached) as StreamAddon[];
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setStreamAddons(parsed);
+        }
+      }
+    } catch {
+      // ignore cache error
+    }
+
     let active = true;
     const loadAddons = async () => {
       const { data: rows } = await client
@@ -180,45 +193,42 @@ export default function WatchPage({ user, mediaType, mediaId, onNavigate }: Watc
         .order('created_at', { ascending: true });
       if (!active || !rows) return;
 
-      // Prioritize user/stream addons first (not metadata/subtitle-only packs)
+      // Filter strictly to potential stream addons (skip subtitle/metadata/ratings/list packs)
       const candidates = rows
         .map((r) => ({ name: String(r.name), url: String(r.manifest_url || '').trim() }))
         .filter((r) => r.url.endsWith('.json'))
-        .sort((a, b) => {
-          const score = (x: { name: string; url: string }) => {
-            const s = `${x.name} ${x.url}`.toLowerCase();
-            if (/(sub|subtitle|rating|imdb|tmdb|mdblist|trakt|simkl|letterbox|serializd|radio|catalog|list|order|stinger|clockrr)/.test(s)) return 1;
-            return 0;
-          };
-          return score(a) - score(b);
-        });
+        .filter((r) => {
+          const s = `${r.name} ${r.url}`.toLowerCase();
+          return !/(sub|subtitle|rating|imdb|tmdb|mdblist|trakt|simkl|letterbox|serializd|radio|catalog|list|order|stinger|clockrr|cinemeta|recommendation|watched|spoiler|wiki|news|blog)/.test(s);
+        })
+        .slice(0, 15);
 
       const settled = await Promise.allSettled(
         candidates.map(async (r) => {
-            const controller = new AbortController();
-            const timer = setTimeout(() => controller.abort(), 4000);
-            try {
-              const res = await fetch(r.url, { signal: controller.signal });
-              if (!res.ok) throw new Error();
-              const manifest = await res.json();
-              const resources: string[] = Array.isArray(manifest?.resources)
-                ? manifest.resources.map((x: unknown) =>
-                    typeof x === 'string' ? x : String((x as { name?: string })?.name ?? ''),
-                  )
-                : [];
-              if (!resources.includes('stream')) return null;
-              const types: string[] = Array.isArray(manifest?.types)
-                ? manifest.types.map(String)
-                : ['movie', 'series'];
-              return {
-                name: String(manifest?.name ?? r.name),
-                baseUrl: r.url.replace(/\/manifest\.json$/i, ''),
-                types,
-              };
-            } finally {
-              clearTimeout(timer);
-            }
-          }),
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 2500);
+          try {
+            const res = await fetch(r.url, { signal: controller.signal });
+            if (!res.ok) throw new Error();
+            const manifest = await res.json();
+            const resources: string[] = Array.isArray(manifest?.resources)
+              ? manifest.resources.map((x: unknown) =>
+                  typeof x === 'string' ? x : String((x as { name?: string })?.name ?? ''),
+                )
+              : [];
+            if (!resources.includes('stream')) return null;
+            const types: string[] = Array.isArray(manifest?.types)
+              ? manifest.types.map(String)
+              : ['movie', 'series'];
+            return {
+              name: String(manifest?.name ?? r.name),
+              baseUrl: r.url.replace(/\/manifest\.json$/i, ''),
+              types,
+            };
+          } finally {
+            clearTimeout(timer);
+          }
+        }),
       );
 
       if (!active) return;
@@ -227,6 +237,11 @@ export default function WatchPage({ user, mediaType, mediaId, onNavigate }: Watc
         if (s.status === 'fulfilled' && s.value) list.push(s.value);
       }
       setStreamAddons(list);
+      try {
+        localStorage.setItem(cacheKey, JSON.stringify(list));
+      } catch {
+        // ignore quota error
+      }
     };
     loadAddons();
     return () => {
@@ -234,7 +249,7 @@ export default function WatchPage({ user, mediaType, mediaId, onNavigate }: Watc
     };
   }, [user]);
 
-  // Fetch all streams for current movie or selected episode
+  // Fetch all streams progressively (show each addon's results immediately!)
   const streamTargetId = mediaType === 'series' ? selectedEpId : mediaId;
   useEffect(() => {
     if (!streamTargetId || streamAddons.length === 0) {
@@ -242,48 +257,59 @@ export default function WatchPage({ user, mediaType, mediaId, onNavigate }: Watc
       return;
     }
     let active = true;
-    const loadStreams = async () => {
-      setLoadingStreams(true);
-      setStreams([]);
+    setLoadingStreams(true);
+    setStreams([]);
+
+    const matching = streamAddons.filter((sa) => sa.types.includes(mediaType));
+    if (matching.length === 0) {
+      setLoadingStreams(false);
+      return;
+    }
+
+    let remaining = matching.length;
+    matching.forEach(async (sa) => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 5000);
       try {
-        const matching = streamAddons.filter((sa) => sa.types.includes(mediaType));
-        const settled = await Promise.allSettled(
-          matching.map(async (sa) => {
-            const res = await fetch(
-              `${sa.baseUrl}/stream/${encodeURIComponent(mediaType)}/${encodeURIComponent(streamTargetId)}.json`,
-            );
-            if (!res.ok) return [];
-            const data = await res.json();
-            return Array.isArray(data?.streams)
-              ? data.streams
-                  .filter((s: Record<string, unknown>) => typeof s?.url === 'string')
-                  .map((s: Record<string, unknown>, i: number) => {
-                    const source = String(s.name ?? sa.name).replace(/\n/g, ' ');
-                    const title = String(s.title ?? s.name ?? `Stream ${i + 1}`).replace(/\n/g, ' · ');
-                    const url = String(s.url);
-                    return {
-                      source,
-                      title,
-                      url,
-                      quality: detectQuality(`${source} ${title}`, url),
-                      browserReady: isBrowserReady(`${source} ${title}`, url),
-                    };
-                  })
-              : [];
-          }),
+        const res = await fetch(
+          `${sa.baseUrl}/stream/${encodeURIComponent(mediaType)}/${encodeURIComponent(streamTargetId)}.json`,
+          { signal: controller.signal },
         );
-        if (!active) return;
-        const merged: StreamOption[] = [];
-        for (const r of settled) {
-          if (r.status === 'fulfilled') merged.push(...r.value);
+        if (!res.ok) return;
+        const data = await res.json();
+        const found: StreamOption[] = Array.isArray(data?.streams)
+          ? data.streams
+              .filter((s: Record<string, unknown>) => typeof s?.url === 'string')
+              .map((s: Record<string, unknown>, i: number) => {
+                const source = String(s.name ?? sa.name).replace(/\n/g, ' ');
+                const title = String(s.title ?? s.name ?? `Stream ${i + 1}`).replace(/\n/g, ' · ');
+                const url = String(s.url);
+                return {
+                  source,
+                  title,
+                  url,
+                  quality: detectQuality(`${source} ${title}`, url),
+                  browserReady: isBrowserReady(`${source} ${title}`, url),
+                };
+              })
+          : [];
+        if (active && found.length > 0) {
+          setStreams((prev) => {
+            const seen = new Set(prev.map((x) => x.url));
+            const next = [...prev, ...found.filter((f) => !seen.has(f.url))];
+            next.sort((a, b) => Number(b.browserReady) - Number(a.browserReady));
+            return next;
+          });
         }
-        merged.sort((a, b) => Number(b.browserReady) - Number(a.browserReady));
-        setStreams(merged);
+      } catch {
+        // skip slow/unreachable stream addon
       } finally {
-        if (active) setLoadingStreams(false);
+        clearTimeout(timer);
+        remaining -= 1;
+        if (active && remaining <= 0) setLoadingStreams(false);
       }
-    };
-    loadStreams();
+    });
+
     return () => {
       active = false;
     };
@@ -310,7 +336,13 @@ export default function WatchPage({ user, mediaType, mediaId, onNavigate }: Watc
     };
 
     if (isHls && Hls.isSupported()) {
-      const hls = new Hls({ enableWorker: true });
+      const hls = new Hls({
+        enableWorker: true,
+        lowLatencyMode: false,
+        maxBufferLength: 15,
+        maxMaxBufferLength: 30,
+        startLevel: -1,
+      });
       hls.loadSource(url);
       hls.attachMedia(video);
       hls.on(Hls.Events.MANIFEST_PARSED, () => {
@@ -472,6 +504,7 @@ export default function WatchPage({ user, mediaType, mediaId, onNavigate }: Watc
               controls
               autoPlay
               playsInline
+              preload="auto"
               className="am-web-video"
               onError={() => setPlayError(true)}
               onTimeUpdate={(e) => {
