@@ -41,3 +41,6 @@ iosApp/Configuration/DeviceSigning.local.json
 # Unfetched Git LFS pointer stubs in dasktop/ (binary objects not present locally)
 dasktop/composeApp/src/desktopMain/native/macos/runtime/
 dasktop/composeApp/src/desktopMain/native/windows/runtime/libmpv-2.dll
+
+# Web app build outputs
+web/dist/
