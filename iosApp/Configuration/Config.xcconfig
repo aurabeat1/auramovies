@@ -1,0 +1,6 @@
+#include? "Version.xcconfig"
+
+TEAM_ID=
+
+PRODUCT_NAME=Auramovies
+PRODUCT_BUNDLE_IDENTIFIER=com.auramovies.app.Auramovies$(TEAM_ID)

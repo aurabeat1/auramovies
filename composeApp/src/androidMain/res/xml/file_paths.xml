@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <cache-path
+        name="auramovies_updates"
+        path="updates/" />
+    <cache-path
+        name="auramovies_subtitles"
+        path="subtitles/" />
+    <files-path
+        name="auramovies_downloads"
+        path="downloads/" />
+</paths>

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Auramovies" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/auramovies_background</item>
+    </style>
+
+    <style name="Theme.Auramovies.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/auramovies_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_logo</item>
+        <item name="postSplashScreenTheme">@style/Theme.Auramovies</item>
+    </style>
+
+    <style name="Theme.Auramovies.Splash.ArcticBlue" parent="@style/Theme.Auramovies.Splash">
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_logo_arctic_blue</item>
+    </style>
+
+    <style name="Theme.Auramovies.Splash.Emerald" parent="@style/Theme.Auramovies.Splash">
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_logo_emerald</item>
+    </style>
+
+    <style name="Theme.Auramovies.Splash.RoseGold" parent="@style/Theme.Auramovies.Splash">
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_logo_rose_gold</item>
+    </style>
+
+    <style name="Theme.Auramovies.Splash.Copper" parent="@style/Theme.Auramovies.Splash">
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_logo_copper</item>
+    </style>
+
+    <style name="Theme.Auramovies.Splash.Graphite" parent="@style/Theme.Auramovies.Splash">
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_logo_graphite</item>
+    </style>
+
+    <style name="Theme.Auramovies.Splash.Gold" parent="@style/Theme.Auramovies.Splash">
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_logo_gold</item>
+    </style>
+</resources>
