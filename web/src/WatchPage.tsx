@@ -1,0 +1,640 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import Hls from 'hls.js';
+import type { User } from '@supabase/supabase-js';
+import {
+  ArrowLeft,
+  Copy,
+  ExternalLink,
+  FastForward,
+  Maximize,
+  PictureInPicture2,
+  Play,
+  Rewind,
+  Subtitles,
+  X,
+} from 'lucide-react';
+import { supabase } from './supabase';
+
+interface WatchPageProps {
+  user: User | null;
+  mediaType: 'movie' | 'series';
+  mediaId: string;
+  onNavigate: (path: string) => void;
+}
+
+interface MetaDetails {
+  id: string;
+  name: string;
+  year: string;
+  description: string;
+  poster?: string;
+  background?: string;
+  imdbRating?: string;
+  runtime?: string;
+  genres: string[];
+  cast: string[];
+}
+
+interface EpisodeItem {
+  id: string;
+  title: string;
+  season: number;
+  episode: number;
+  overview?: string;
+}
+
+interface StreamOption {
+  title: string;
+  source: string;
+  url: string;
+  quality: '4K' | '1080p' | '720p' | '480p' | 'HLS' | 'HD';
+}
+
+interface StreamAddon {
+  name: string;
+  baseUrl: string;
+  types: string[];
+}
+
+const CINEMETA_BASE = 'https://v3-cinemeta.strem.io';
+
+function detectQuality(text: string, url: string): StreamOption['quality'] {
+  const s = `${text} ${url}`.toLowerCase();
+  if (/(2160p|4k|uhd)/.test(s)) return '4K';
+  if (/1080p/.test(s)) return '1080p';
+  if (/720p/.test(s)) return '720p';
+  if (/(480p|360p|sd)/.test(s)) return '480p';
+  if (/\.m3u8/.test(s)) return 'HLS';
+  return 'HD';
+}
+
+export default function WatchPage({ user, mediaType, mediaId, onNavigate }: WatchPageProps) {
+  const [meta, setMeta] = useState<MetaDetails | null>(null);
+  const [loadingMeta, setLoadingMeta] = useState(true);
+  const [episodes, setEpisodes] = useState<EpisodeItem[]>([]);
+  const [selectedSeason, setSelectedSeason] = useState<number>(1);
+  const [selectedEpId, setSelectedEpId] = useState<string | null>(null);
+
+  const [streamAddons, setStreamAddons] = useState<StreamAddon[]>([]);
+  const [streams, setStreams] = useState<StreamOption[]>([]);
+  const [loadingStreams, setLoadingStreams] = useState(false);
+  const [qualityFilter, setQualityFilter] = useState<string>('All');
+  const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
+
+  const [activeStream, setActiveStream] = useState<StreamOption | null>(null);
+  const [playError, setPlayError] = useState(false);
+  const [speed, setSpeed] = useState(1);
+  const [activeSubtitle, setActiveSubtitle] = useState<string>('');
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  const progressKey = `am-prog-${mediaId}-${selectedEpId ?? 'movie'}`;
+
+  // Load metadata & episodes from Cinemeta
+  useEffect(() => {
+    let active = true;
+    const loadMeta = async () => {
+      setLoadingMeta(true);
+      try {
+        const res = await fetch(
+          `${CINEMETA_BASE}/meta/${encodeURIComponent(mediaType)}/${encodeURIComponent(mediaId)}.json`,
+        );
+        if (!res.ok) throw new Error('Failed to load title metadata.');
+        const data = await res.json();
+        const m = data?.meta;
+        if (!active || !m) return;
+        setMeta({
+          id: String(m.id ?? mediaId),
+          name: String(m.name ?? 'Untitled'),
+          year: String(m.releaseInfo ?? m.year ?? '').slice(0, 4) || '—',
+          description: String(m.description ?? 'No description available.'),
+          poster: typeof m.poster === 'string' ? m.poster : undefined,
+          background: typeof m.background === 'string' ? m.background : undefined,
+          imdbRating: m.imdbRating ? String(m.imdbRating) : undefined,
+          runtime: m.runtime ? String(m.runtime) : undefined,
+          genres: Array.isArray(m.genres) ? m.genres.map(String) : [],
+          cast: Array.isArray(m.cast) ? m.cast.slice(0, 6).map(String) : [],
+        });
+
+        if (mediaType === 'series' && Array.isArray(m.videos)) {
+          const vids: EpisodeItem[] = m.videos
+            .filter((v: Record<string, unknown>) => Number(v.season) > 0)
+            .map((v: Record<string, unknown>) => ({
+              id: String(v.id),
+              title: String(v.title ?? v.name ?? `Episode ${v.episode}`),
+              season: Number(v.season ?? 1),
+              episode: Number(v.episode ?? 1),
+              overview: typeof v.overview === 'string' ? v.overview : undefined,
+            }));
+          setEpisodes(vids);
+          if (vids.length > 0) {
+            setSelectedSeason(vids[0].season);
+            setSelectedEpId(vids[0].id);
+          }
+        }
+      } catch {
+        if (active) {
+          setMeta({
+            id: mediaId,
+            name: mediaId,
+            year: '—',
+            description: 'Metadata unavailable — checking your connected stream addons.',
+            genres: [],
+            cast: [],
+          });
+        }
+      } finally {
+        if (active) setLoadingMeta(false);
+      }
+    };
+    loadMeta();
+    return () => {
+      active = false;
+    };
+  }, [mediaType, mediaId]);
+
+  // Load user's stream addons from Supabase
+  useEffect(() => {
+    const client = supabase;
+    if (!user || !client) {
+      setStreamAddons([]);
+      return;
+    }
+    let active = true;
+    const loadAddons = async () => {
+      const { data: rows } = await client
+        .from('user_addons')
+        .select('name, manifest_url, enabled')
+        .eq('enabled', true);
+      if (!active || !rows) return;
+
+      const settled = await Promise.allSettled(
+        rows
+          .map((r) => ({ name: String(r.name), url: String(r.manifest_url || '').trim() }))
+          .filter((r) => r.url.endsWith('.json'))
+          .map(async (r) => {
+            const res = await fetch(r.url);
+            if (!res.ok) throw new Error();
+            const manifest = await res.json();
+            const resources: string[] = Array.isArray(manifest?.resources)
+              ? manifest.resources.map((x: unknown) =>
+                  typeof x === 'string' ? x : String((x as { name?: string })?.name ?? ''),
+                )
+              : [];
+            if (!resources.includes('stream')) return null;
+            const types: string[] = Array.isArray(manifest?.types)
+              ? manifest.types.map(String)
+              : ['movie', 'series'];
+            return {
+              name: String(manifest?.name ?? r.name),
+              baseUrl: r.url.replace(/\/manifest\.json$/i, ''),
+              types,
+            };
+          }),
+      );
+
+      if (!active) return;
+      const list: StreamAddon[] = [];
+      for (const s of settled) {
+        if (s.status === 'fulfilled' && s.value) list.push(s.value);
+      }
+      setStreamAddons(list);
+    };
+    loadAddons();
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
+  // Fetch all streams for current movie or selected episode
+  const streamTargetId = mediaType === 'series' ? selectedEpId : mediaId;
+  useEffect(() => {
+    if (!streamTargetId || streamAddons.length === 0) {
+      setStreams([]);
+      return;
+    }
+    let active = true;
+    const loadStreams = async () => {
+      setLoadingStreams(true);
+      setStreams([]);
+      try {
+        const matching = streamAddons.filter((sa) => sa.types.includes(mediaType));
+        const settled = await Promise.allSettled(
+          matching.map(async (sa) => {
+            const res = await fetch(
+              `${sa.baseUrl}/stream/${encodeURIComponent(mediaType)}/${encodeURIComponent(streamTargetId)}.json`,
+            );
+            if (!res.ok) return [];
+            const data = await res.json();
+            return Array.isArray(data?.streams)
+              ? data.streams
+                  .filter((s: Record<string, unknown>) => typeof s?.url === 'string')
+                  .map((s: Record<string, unknown>, i: number) => {
+                    const source = String(s.name ?? sa.name).replace(/\n/g, ' ');
+                    const title = String(s.title ?? s.name ?? `Stream ${i + 1}`).replace(/\n/g, ' · ');
+                    const url = String(s.url);
+                    return {
+                      source,
+                      title,
+                      url,
+                      quality: detectQuality(`${source} ${title}`, url),
+                    };
+                  })
+              : [];
+          }),
+        );
+        if (!active) return;
+        const merged: StreamOption[] = [];
+        for (const r of settled) {
+          if (r.status === 'fulfilled') merged.push(...r.value);
+        }
+        setStreams(merged);
+      } finally {
+        if (active) setLoadingStreams(false);
+      }
+    };
+    loadStreams();
+    return () => {
+      active = false;
+    };
+  }, [mediaType, streamTargetId, streamAddons]);
+
+  // Attach video player + hls.js
+  useEffect(() => {
+    const video = videoRef.current;
+    const url = activeStream?.url;
+    if (!video || !url) return;
+
+    setPlayError(false);
+    const isHls = /\.m3u8(\?|$)/i.test(url) || /\/hls\b/i.test(url);
+
+    const restoreProgress = () => {
+      const saved = Number(localStorage.getItem(progressKey) || '0');
+      if (saved > 10 && Number.isFinite(saved)) {
+        try {
+          video.currentTime = saved;
+        } catch {
+          // ignore
+        }
+      }
+    };
+
+    if (isHls && Hls.isSupported()) {
+      const hls = new Hls({ enableWorker: true });
+      hls.loadSource(url);
+      hls.attachMedia(video);
+      hls.on(Hls.Events.MANIFEST_PARSED, () => {
+        restoreProgress();
+        video.playbackRate = speed;
+        video.play().catch(() => {});
+      });
+      hls.on(Hls.Events.ERROR, (_e, data) => {
+        if (data.fatal) setPlayError(true);
+      });
+      return () => hls.destroy();
+    }
+
+    video.src = url;
+    const onLoaded = () => {
+      restoreProgress();
+      video.playbackRate = speed;
+      video.play().catch(() => {});
+    };
+    video.addEventListener('loadedmetadata', onLoaded);
+    return () => {
+      video.removeEventListener('loadedmetadata', onLoaded);
+      video.removeAttribute('src');
+    };
+  }, [activeStream, progressKey]);
+
+  useEffect(() => {
+    if (videoRef.current) videoRef.current.playbackRate = speed;
+  }, [speed, activeStream]);
+
+  const seasons = useMemo(
+    () => Array.from(new Set(episodes.map((e) => e.season))).sort((a, b) => a - b),
+    [episodes],
+  );
+  const seasonEpisodes = useMemo(
+    () => episodes.filter((e) => e.season === selectedSeason),
+    [episodes, selectedSeason],
+  );
+
+  const qualities = useMemo(() => {
+    const q = new Set<string>(['All']);
+    streams.forEach((s) => q.add(s.quality));
+    return Array.from(q);
+  }, [streams]);
+
+  const filteredStreams = useMemo(
+    () => (qualityFilter === 'All' ? streams : streams.filter((s) => s.quality === qualityFilter)),
+    [streams, qualityFilter],
+  );
+
+  const copyUrl = async (url: string) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedUrl(url);
+      setTimeout(() => setCopiedUrl(null), 1800);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleSubtitleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    let text = await file.text();
+    if (file.name.toLowerCase().endsWith('.srt')) {
+      text = 'WEBVTT\n\n' + text.replace(/\r/g, '').replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, '$1.$2');
+    }
+    setActiveSubtitle(URL.createObjectURL(new Blob([text], { type: 'text/vtt' })));
+  };
+
+  const seekBy = (delta: number) => {
+    const v = videoRef.current;
+    if (!v) return;
+    v.currentTime = Math.max(0, Math.min(v.duration || Infinity, v.currentTime + delta));
+  };
+
+  return (
+    <main className="am-web-page">
+      {/* Backdrop Hero */}
+      <section
+        className="am-web-hero"
+        style={{
+          background: meta?.background || meta?.poster
+            ? `url(${meta.background || meta.poster}) center/cover no-repeat`
+            : 'linear-gradient(155deg, #1e1b4b 0%, #07080b 100%)',
+        }}
+      >
+        <div className="am-web-hero-scrim" />
+        <div className="am-shell am-web-hero-inner">
+          <button
+            type="button"
+            className="am-btn am-btn-dark-ghost"
+            style={{ minHeight: '2.2rem', paddingInline: '0.9rem', fontSize: '0.8rem', marginBottom: '1.25rem' }}
+            onClick={() => onNavigate('/auraweb')}
+          >
+            <ArrowLeft size={14} /> Back to AuraWeb
+          </button>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '2rem', alignItems: 'flex-end' }}>
+            {meta?.poster && (
+              <img
+                src={meta.poster}
+                alt={meta.name}
+                style={{ width: '11rem', borderRadius: '1rem', border: '1px solid rgba(255,255,255,0.18)', boxShadow: '0 24px 48px rgba(0,0,0,0.65)' }}
+              />
+            )}
+            <div style={{ flex: '1 1 20rem', minWidth: 0 }}>
+              <div className="am-chip mono" style={{ marginBottom: '0.75rem' }}>
+                {mediaType.toUpperCase()} · {meta?.year ?? '—'}
+              </div>
+              <h1 className="am-web-hero-title">
+                {loadingMeta ? 'Loading…' : meta?.name}
+              </h1>
+              <div className="am-web-meta mono">
+                {meta?.imdbRating && <span>★ {meta.imdbRating}</span>}
+                {meta?.runtime && <span>· {meta.runtime}</span>}
+                {meta?.genres.length ? <span>· {meta.genres.join(', ')}</span> : null}
+              </div>
+              <p className="am-web-hero-desc">{meta?.description}</p>
+              {meta?.cast.length ? (
+                <p className="mono" style={{ marginTop: '0.75rem', fontSize: '0.76rem', color: 'rgba(246,247,249,0.58)' }}>
+                  Cast: {meta.cast.join(' · ')}
+                </p>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="am-shell am-web-content">
+        {/* Embedded Player */}
+        {activeStream && (
+          <div className="am-web-player-modal" style={{ maxWidth: '100%', marginBottom: '2.25rem' }}>
+            <div className="am-web-player-head">
+              <div style={{ minWidth: 0 }}>
+                <strong>{meta?.name}</strong>
+                <span className="mono"> · {activeStream.quality} · {activeStream.source}</span>
+              </div>
+              <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
+                <button type="button" className="am-btn am-btn-dark-ghost" style={{ minHeight: '2rem', paddingInline: '0.7rem', fontSize: '0.75rem' }} onClick={() => copyUrl(activeStream.url)}>
+                  <Copy size={13} /> {copiedUrl === activeStream.url ? 'Copied' : 'Copy'}
+                </button>
+                <a href={`vlc://${activeStream.url}`} className="am-btn am-btn-dark-ghost" style={{ minHeight: '2rem', paddingInline: '0.7rem', fontSize: '0.75rem' }}>
+                  <Play size={12} fill="currentColor" /> VLC
+                </a>
+                <a href={activeStream.url} target="_blank" rel="noreferrer" className="am-btn am-btn-dark-ghost" style={{ minHeight: '2rem', paddingInline: '0.7rem', fontSize: '0.75rem' }}>
+                  <ExternalLink size={13} /> Open
+                </a>
+                <button type="button" className="am-modal-close" onClick={() => setActiveStream(null)} aria-label="Close player">
+                  <X size={16} />
+                </button>
+              </div>
+            </div>
+
+            <video
+              ref={videoRef}
+              controls
+              autoPlay
+              playsInline
+              className="am-web-video"
+              onError={() => setPlayError(true)}
+              onTimeUpdate={(e) => {
+                if (e.currentTarget.currentTime > 5) {
+                  localStorage.setItem(progressKey, String(Math.floor(e.currentTarget.currentTime)));
+                }
+              }}
+            >
+              {activeSubtitle && <track kind="subtitles" src={activeSubtitle} label="Subtitles" default />}
+            </video>
+
+            <div style={{ padding: '0.75rem 1rem', display: 'flex', flexWrap: 'wrap', gap: '0.45rem', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid rgba(255,255,255,0.1)', background: '#0b0d12' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', alignItems: 'center' }}>
+                <button type="button" className="am-btn am-btn-dark-ghost" style={{ minHeight: '2rem', paddingInline: '0.65rem', fontSize: '0.74rem' }} onClick={() => seekBy(-10)}>
+                  <Rewind size={13} /> -10s
+                </button>
+                <button type="button" className="am-btn am-btn-dark-ghost" style={{ minHeight: '2rem', paddingInline: '0.65rem', fontSize: '0.74rem' }} onClick={() => seekBy(10)}>
+                  <FastForward size={13} /> +10s
+                </button>
+                <button type="button" className="am-btn am-btn-light" style={{ minHeight: '2rem', paddingInline: '0.7rem', fontSize: '0.74rem' }} onClick={() => seekBy(85)}>
+                  Skip Intro
+                </button>
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', alignItems: 'center' }}>
+                <select className="am-btn am-btn-dark-ghost" style={{ minHeight: '2rem', paddingInline: '0.55rem', fontSize: '0.74rem' }} value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>
+                  {[0.5, 0.75, 1, 1.25, 1.5, 2].map((r) => (
+                    <option key={r} value={r} style={{ color: '#000' }}>{r}x</option>
+                  ))}
+                </select>
+                <label className="am-btn am-btn-dark-ghost" style={{ minHeight: '2rem', paddingInline: '0.65rem', fontSize: '0.74rem', cursor: 'pointer' }}>
+                  <Subtitles size={13} /> Subtitles
+                  <input type="file" accept=".srt,.vtt" onChange={handleSubtitleUpload} style={{ display: 'none' }} />
+                </label>
+                <button type="button" className="am-btn am-btn-dark-ghost" style={{ minHeight: '2rem', paddingInline: '0.6rem' }} onClick={() => videoRef.current?.requestPictureInPicture?.().catch(() => {})}>
+                  <PictureInPicture2 size={14} />
+                </button>
+                <button type="button" className="am-btn am-btn-dark-ghost" style={{ minHeight: '2rem', paddingInline: '0.6rem' }} onClick={() => videoRef.current?.requestFullscreen?.().catch(() => {})}>
+                  <Maximize size={14} />
+                </button>
+              </div>
+            </div>
+
+            {playError && (
+              <div style={{ padding: '0.85rem 1.25rem', fontSize: '0.84rem', color: '#fca5a5', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
+                Browser couldn&apos;t decode this codec directly (MKV/HEVC/CORS). Click <strong>VLC</strong>, <strong>Open</strong>, or <strong>Copy</strong> above.
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Season & Episode Picker (Series only) */}
+        {mediaType === 'series' && episodes.length > 0 && (
+          <section style={{ marginBottom: '2.5rem' }}>
+            <div className="am-web-grid-head" style={{ marginTop: 0 }}>
+              <h2>Episodes</h2>
+              <select
+                className="am-btn am-btn-dark-ghost"
+                style={{ minHeight: '2.25rem', paddingInline: '0.85rem', fontSize: '0.82rem' }}
+                value={selectedSeason}
+                onChange={(e) => {
+                  const s = Number(e.target.value);
+                  setSelectedSeason(s);
+                  const first = episodes.find((ep) => ep.season === s);
+                  if (first) setSelectedEpId(first.id);
+                }}
+              >
+                {seasons.map((s) => (
+                  <option key={s} value={s} style={{ color: '#000' }}>Season {s}</option>
+                ))}
+              </select>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(15rem, 1fr))', gap: '0.7rem' }}>
+              {seasonEpisodes.map((ep) => {
+                const active = ep.id === selectedEpId;
+                return (
+                  <button
+                    key={ep.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedEpId(ep.id);
+                      setActiveStream(null);
+                    }}
+                    style={{
+                      textAlign: 'left',
+                      padding: '0.9rem 1rem',
+                      borderRadius: '0.9rem',
+                      border: `1px solid ${active ? '#f6f7f9' : 'rgba(255,255,255,0.12)'}`,
+                      background: active ? '#f6f7f9' : '#0e1015',
+                      color: active ? '#090a0e' : '#f6f7f9',
+                    }}
+                  >
+                    <div className="mono" style={{ fontSize: '0.7rem', opacity: 0.7 }}>
+                      S{ep.season} · E{ep.episode}
+                    </div>
+                    <div style={{ fontWeight: 600, fontSize: '0.88rem', marginTop: '0.2rem' }}>
+                      {ep.title}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {/* All Available Qualities & Streams */}
+        <section>
+          <div className="am-web-grid-head" style={{ marginTop: 0, flexWrap: 'wrap', gap: '0.75rem' }}>
+            <h2>Available Qualities &amp; Streams ({filteredStreams.length})</h2>
+            <div className="am-web-cats">
+              {qualities.map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  className={`am-web-cat${qualityFilter === q ? ' active' : ''}`}
+                  onClick={() => setQualityFilter(q)}
+                >
+                  {q}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {!user && (
+            <div className="am-web-custom" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontSize: '0.88rem', color: 'var(--am-stage-muted)' }}>
+                Sign in to fetch all qualities from your connected Supabase addons.
+              </span>
+              <button type="button" className="am-btn am-btn-light" style={{ minHeight: '2.25rem', fontSize: '0.8rem' }} onClick={() => onNavigate('/account/login')}>
+                Log in
+              </button>
+            </div>
+          )}
+
+          {loadingStreams && (
+            <div style={{ padding: '1.5rem', borderRadius: '1rem', border: '1px solid var(--am-stage-line)', color: 'var(--am-stage-muted)' }}>
+              Searching {streamAddons.length} connected stream addon{streamAddons.length === 1 ? '' : 's'} for all qualities…
+            </div>
+          )}
+
+          {!loadingStreams && user && filteredStreams.length === 0 && (
+            <div style={{ padding: '1.5rem', borderRadius: '1rem', border: '1px solid var(--am-stage-line)', color: 'var(--am-stage-muted)' }}>
+              No streams returned for this selection.
+            </div>
+          )}
+
+          <div style={{ display: 'grid', gap: '0.7rem' }}>
+            {filteredStreams.map((s, idx) => (
+              <div
+                key={`${s.url}-${idx}`}
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  gap: '0.85rem',
+                  padding: '1rem 1.2rem',
+                  borderRadius: '1rem',
+                  background: '#0e1015',
+                  border: activeStream?.url === s.url ? '1px solid #f6f7f9' : '1px solid rgba(255,255,255,0.1)',
+                }}
+              >
+                <span className="am-chip mono" style={{ minWidth: '3.6rem', justifyContent: 'center' }}>
+                  {s.quality}
+                </span>
+                <div style={{ flex: '1 1 16rem', minWidth: 0 }}>
+                  <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>{s.source}</div>
+                  <div style={{ fontSize: '0.8rem', color: 'var(--am-stage-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {s.title}
+                  </div>
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
+                  <button
+                    type="button"
+                    className="am-btn am-btn-light"
+                    style={{ minHeight: '2.2rem', paddingInline: '0.85rem', fontSize: '0.78rem' }}
+                    onClick={() => {
+                      setActiveStream(s);
+                      window.scrollTo({ top: 320, behavior: 'smooth' });
+                    }}
+                  >
+                    <Play size={13} fill="currentColor" /> Play
+                  </button>
+                  <a href={`vlc://${s.url}`} className="am-btn am-btn-dark-ghost" style={{ minHeight: '2.2rem', paddingInline: '0.75rem', fontSize: '0.78rem' }}>
+                    VLC
+                  </a>
+                  <button type="button" className="am-btn am-btn-dark-ghost" style={{ minHeight: '2.2rem', paddingInline: '0.75rem', fontSize: '0.78rem' }} onClick={() => copyUrl(s.url)}>
+                    <Copy size={12} /> {copiedUrl === s.url ? 'Copied' : 'Copy'}
+                  </button>
+                  <a href={s.url} target="_blank" rel="noreferrer" className="am-btn am-btn-dark-ghost" style={{ minHeight: '2.2rem', paddingInline: '0.75rem', fontSize: '0.78rem' }}>
+                    <ExternalLink size={12} />
+                  </a>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      </section>
+    </main>
+  );
+}

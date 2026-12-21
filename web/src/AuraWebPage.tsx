@@ -556,42 +556,11 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
       setPlaying(item);
       return;
     }
-    setDetails(item);
-    setEpisodes([]);
-    setSelectedEp(null);
-    setStreams([]);
-
-    if (item.mediaType === 'series') {
-      const metaBase = item.catalogBaseUrl || CINEMETA_BASE;
-      try {
-        const res = await fetch(`${metaBase}/meta/series/${encodeURIComponent(item.id)}.json`);
-        if (res.ok) {
-          const data = await res.json();
-          const videos: EpisodeItem[] = Array.isArray(data?.meta?.videos)
-            ? data.meta.videos
-                .filter((v: Record<string, unknown>) => Number(v.season) > 0)
-                .map((v: Record<string, unknown>) => ({
-                  id: String(v.id),
-                  title: String(v.title ?? v.name ?? `Episode ${v.episode}`),
-                  season: Number(v.season ?? 1),
-                  episode: Number(v.episode ?? 1),
-                }))
-            : [];
-          setEpisodes(videos);
-          if (videos.length > 0) {
-            setSelectedEp(videos[0].id);
-            fetchStreamsForId('series', videos[0].id);
-            return;
-          }
-        }
-      } catch {
-        // ignore meta error
-      }
-    }
-
     if (item.mediaType) {
-      fetchStreamsForId(item.mediaType, item.id);
+      onNavigate(`/auraweb/watch/${item.mediaType}/${encodeURIComponent(item.id)}`);
+      return;
     }
+    setDetails(item);
   };
 
   const handlePlayCustomUrl = (e: React.FormEvent) => {

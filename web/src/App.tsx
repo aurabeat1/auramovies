@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import AuthPage, { type AuthMode } from './AuthPage';
 import AuraWebPage from './AuraWebPage';
+import WatchPage from './WatchPage';
 import type { User } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import {
@@ -123,6 +124,10 @@ export default function App() {
     window.scrollTo({ top: 0 });
   };
 
+  const watchMatch = pathname.match(/^\/auraweb\/watch\/(movie|series)\/(.+)$/);
+  const watchTarget = watchMatch
+    ? { type: watchMatch[1] as 'movie' | 'series', id: decodeURIComponent(watchMatch[2]) }
+    : null;
   const isAuraWeb = pathname === '/auraweb';
 
   const authMode: AuthMode | null =
@@ -135,7 +140,9 @@ export default function App() {
           : null;
 
   useEffect(() => {
-    if (isAuraWeb) {
+    if (watchTarget) {
+      document.title = 'Watch | AuraWeb';
+    } else if (isAuraWeb) {
       document.title = 'AuraWeb | AuraMovies';
     } else if (authMode === 'login') {
       document.title = 'Log in | AuraMovies';
@@ -193,7 +200,7 @@ export default function App() {
             </a>
             <a
               href="/auraweb"
-              className={`am-nav-link${isAuraWeb ? ' active' : ''}`}
+              className={`am-nav-link${isAuraWeb || watchTarget ? ' active' : ''}`}
               onClick={(e) => {
                 e.preventDefault();
                 navigate('/auraweb');
@@ -281,7 +288,14 @@ export default function App() {
         </div>
       )}
 
-      {isAuraWeb ? (
+      {watchTarget ? (
+        <WatchPage
+          user={user}
+          mediaType={watchTarget.type}
+          mediaId={watchTarget.id}
+          onNavigate={navigate}
+        />
+      ) : isAuraWeb ? (
         <AuraWebPage user={user} onNavigate={navigate} />
       ) : authMode ? (
         <AuthPage mode={authMode} user={user} onNavigate={navigate} />
