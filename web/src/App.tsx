@@ -82,7 +82,12 @@ export default function App() {
       if (
         event === 'SIGNED_IN' &&
         (window.location.pathname === '/account/login' ||
-          window.location.pathname === '/account/signup')
+          window.location.pathname === '/account/signup' ||
+          window.location.pathname === '/login' ||
+          window.location.pathname === '/signup' ||
+          window.location.pathname === '/tv-login' ||
+          window.location.pathname === '/link' ||
+          window.location.pathname === '/auth/callback')
       ) {
         const params = new URLSearchParams(window.location.search);
         const rawTarget = params.get('redirect') ?? params.get('next');
@@ -141,11 +146,16 @@ export default function App() {
   const isAuraWeb = pathname === '/auraweb';
 
   const authMode: AuthMode | null =
-    pathname === '/account/signup'
+    pathname === '/account/signup' || pathname === '/signup'
       ? 'signup'
-      : pathname === '/account/reset-password'
+      : pathname === '/account/reset-password' || pathname === '/reset-password'
         ? 'reset'
-        : pathname === '/account' || pathname === '/account/login'
+        : pathname === '/account' ||
+            pathname === '/account/login' ||
+            pathname === '/login' ||
+            pathname === '/tv-login' ||
+            pathname === '/link' ||
+            pathname === '/auth/callback'
           ? 'login'
           : null;
 
