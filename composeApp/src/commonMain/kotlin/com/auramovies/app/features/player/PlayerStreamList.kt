@@ -59,7 +59,9 @@ internal fun PlayerStreamList(
         StreamBadgeSettingsRepository.ensureLoaded()
         StreamBadgeSettingsRepository.uiState
     }.collectAsStateWithLifecycle()
-    val streams = streamsUiState.allStreams
+    val streams = remember(streamsUiState.allStreams, debridSettings.canResolvePlayableLinks) {
+        streamsUiState.allStreams.filter { it.isSelectableForPlayback(debridSettings.canResolvePlayableLinks) }
+    }
     val visibleGroups = streamsUiState.filteredGroups
     val listState = rememberLazyListState()
     var userScrolledList by remember { mutableStateOf(false) }

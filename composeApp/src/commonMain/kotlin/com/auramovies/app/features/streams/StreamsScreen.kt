@@ -817,7 +817,8 @@ private fun LazyListScope.streamSection(
     resumePositionMs: Long?,
     resumeProgressFraction: Float?,
 ) {
-    if (group.streams.isEmpty() && !group.isLoading) return
+    val playableStreams = group.streams.filter { it.isSelectableForPlayback(debridEnabled) }
+    if (playableStreams.isEmpty()) return
 
     if (showHeader) {
         item(key = "header_$sectionKey") {
@@ -829,7 +830,7 @@ private fun LazyListScope.streamSection(
         }
     }
 
-    val streamsBySource = group.streams.groupBy { stream ->
+    val streamsBySource = playableStreams.groupBy { stream ->
         stream.sourceName?.takeIf { it.isNotBlank() } ?: stream.addonName
     }
     val sortedSources = streamsBySource.keys.sortedBy { it.lowercase() }

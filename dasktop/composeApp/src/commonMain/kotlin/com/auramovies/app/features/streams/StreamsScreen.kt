@@ -962,7 +962,11 @@ private fun LazyListScope.streamSection(
     resumeProgressFraction: Float?,
 ) {
     val group = section.group
-    if (group.streams.isEmpty() && !group.isLoading) return
+    val playableSources = section.sources.mapNotNull { source ->
+        val playable = source.streams.filter { it.stream.isSelectableForPlayback(debridEnabled) }
+        if (playable.isEmpty()) null else source.copy(streams = playable)
+    }
+    if (playableSources.isEmpty()) return
 
     if (showHeader) {
         item(
@@ -977,8 +981,8 @@ private fun LazyListScope.streamSection(
         }
     }
 
-    section.sources.forEach { source ->
-        if (section.showSourceHeaders) {
+    playableSources.forEach { source ->
+        if (playableSources.size > 1) {
             item(
                 key = source.sourceKey,
                 contentType = STREAM_CONTENT_TYPE_SOURCE_HEADER,
