@@ -138,7 +138,10 @@ actual object PluginRepository {
             val rows = SupabaseProvider.client.postgrest
                 .from("plugins")
                 .select {
-                    filter { eq("profile_id", currentProfileId) }
+                    filter {
+                        eq("profile_id", currentProfileId)
+                        eq("enabled", true)
+                    }
                     order("sort_order", Order.ASCENDING)
                 }
                 .decodeList<PluginRow>()
