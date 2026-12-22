@@ -8,13 +8,12 @@ import com.auramovies.app.core.time.EpisodeReleaseDatePlatform
 import com.auramovies.app.features.addons.AddonRepository
 import com.auramovies.app.features.collection.CollectionSyncService
 import com.auramovies.app.features.home.HomeCatalogSettingsSyncService
-import com.auramovies.app.features.library.LibrarySourceMode
 import com.auramovies.app.features.library.LibraryRepository
+import com.auramovies.app.features.library.LibrarySourceMode
 import com.auramovies.app.features.plugins.PluginRepository
 import com.auramovies.app.features.profiles.ProfileRepository
 import com.auramovies.app.features.tracking.TrackingProviderRegistry
 import com.auramovies.app.features.tracking.TrackingSettingsRepository
-import com.auramovies.app.features.tracking.WatchProgressSource
 import com.auramovies.app.features.tracking.effectiveLibrarySourceMode
 import com.auramovies.app.features.tracking.effectiveWatchProgressSource
 import com.auramovies.app.features.watchprogress.WatchProgressSourceCoordinator
@@ -63,6 +62,8 @@ internal data class ProfileSyncOperations(
 internal data class ProfileActivitySyncOperations(
     val pullLibrary: suspend (Int) -> Unit,
     val pullWatchActivity: suspend (Int) -> Unit,
+    val pullAddons: suspend (Int) -> Unit,
+    val pullPlugins: suspend (Int) -> Unit,
 )
 
 internal data class ProfileSyncResult(
@@ -78,7 +79,6 @@ internal data class ProfilePullFreshness(
 ) {
     fun isRecent(profileId: Int, nowEpochMs: Long, minIntervalMs: Long): Boolean =
         this.profileId == profileId && nowEpochMs - completedAtEpochMs < minIntervalMs
-
     fun recordIfSuccessful(
         profileId: Int,
         completedAtEpochMs: Long,
@@ -152,6 +152,8 @@ internal suspend fun runActivityProfileSync(
     profileId: Int,
     pullLibrary: Boolean = true,
     pullWatchActivity: Boolean = true,
+    pullAddons: Boolean = true,
+    pullPlugins: Boolean = true,
     operations: ProfileActivitySyncOperations,
     onFailure: (ProfileSyncStep, Throwable) -> Unit = { _, _ -> },
 ): ProfileSyncResult {
@@ -183,6 +185,16 @@ internal suspend fun runActivityProfileSync(
         if (pullWatchActivity) {
             launch {
                 runStep(ProfileSyncStep.ActiveWatchSource, operations.pullWatchActivity)
+            }
+        }
+        if (pullAddons) {
+            launch {
+                runStep(ProfileSyncStep.Addons, operations.pullAddons)
+            }
+        }
+        if (pullPlugins) {
+            launch {
+                runStep(ProfileSyncStep.Plugins, operations.pullPlugins)
             }
         }
     }
@@ -231,7 +243,6 @@ internal class ProfileSyncRequestGate {
             } else {
                 ProfileSyncRequestResult.Replaced
             }
-
             newJob = scope.launch(start = CoroutineStart.LAZY) {
                 block()
             }
@@ -249,7 +260,6 @@ internal class ProfileSyncRequestGate {
             }
             requestResult
         }
-
         previousJob?.cancel()
         newJob.start()
         return result
@@ -307,6 +317,8 @@ object SyncManager {
                     "progress=${result.progressRefreshed} watched=${result.watchedHistoryRefreshed}"
             }
         },
+        pullAddons = { profileId -> AddonRepository.pullFromServer(profileId) },
+        pullPlugins = { profileId -> PluginRepository.pullFromServer(profileId) },
     )
 
     fun pullAllForProfile(profileId: Int) {
@@ -341,7 +353,6 @@ object SyncManager {
     fun requestForegroundPull(profileId: Int, force: Boolean = false) {
         val authState = AuthRepository.state.value
         if (authState !is AuthState.Authenticated || authState.isAnonymous) return
-
         if (!force && hasRecentActivityPull(profileId)) {
             return
         }
@@ -519,7 +530,6 @@ object SyncManager {
             return
         }
         if (periodicAuramoviesSyncPullJob?.isActive == true && periodicAuramoviesSyncProfileId == profileId) return
-
         stopPeriodicAuramoviesSyncPull()
         periodicAuramoviesSyncProfileId = profileId
         periodicAuramoviesSyncPullJob = accountScopeSnapshot().launch {
@@ -536,7 +546,6 @@ object SyncManager {
 
                 TrackingProviderRegistry.ensureLoaded()
                 TrackingSettingsRepository.ensureLoaded()
-
                 val settings = TrackingSettingsRepository.uiState.value
                 val shouldPullLibrary = effectiveLibrarySourceMode(
                     requestedSource = settings.librarySourceMode,
@@ -546,7 +555,6 @@ object SyncManager {
                     requestedSource = settings.watchProgressSource,
                     isProviderAuthenticated = TrackingProviderRegistry::isAuthenticated,
                 ) == WatchProgressSource.AURAMOVIES_SYNC
-
                 if (!shouldPullLibrary && !shouldPullWatchProgress) {
                     continue
                 }
@@ -556,6 +564,8 @@ object SyncManager {
                     reason = "periodic",
                     pullLibrary = shouldPullLibrary,
                     pullWatchActivity = shouldPullWatchProgress,
+                    pullAddons = true,
+                    pullPlugins = AppFeaturePolicy.pluginsEnabled,
                 )
             }
         }
@@ -566,5 +576,4 @@ object SyncManager {
         periodicAuramoviesSyncPullJob = null
         periodicAuramoviesSyncProfileId = null
     }
-
 }
