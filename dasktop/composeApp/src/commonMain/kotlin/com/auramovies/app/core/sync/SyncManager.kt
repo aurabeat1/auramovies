@@ -17,6 +17,7 @@ import com.auramovies.app.features.tracking.TrackingSettingsRepository
 import com.auramovies.app.features.tracking.effectiveLibrarySourceMode
 import com.auramovies.app.features.tracking.effectiveWatchProgressSource
 import com.auramovies.app.features.watchprogress.WatchProgressSourceCoordinator
+import com.auramovies.app.features.watchprogress.WatchProgressSource
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
@@ -479,6 +480,8 @@ object SyncManager {
         reason: String,
         pullLibrary: Boolean = true,
         pullWatchActivity: Boolean = true,
+        pullAddons: Boolean = true,
+        pullPlugins: Boolean = true,
     ) {
         val authState = AuthRepository.state.value
         if (authState !is AuthState.Authenticated || authState.isAnonymous) return
@@ -498,6 +501,8 @@ object SyncManager {
                 profileId = profileId,
                 pullLibrary = pullLibrary,
                 pullWatchActivity = pullWatchActivity,
+                pullAddons = pullAddons,
+                pullPlugins = pullPlugins,
                 operations = profileActivitySyncOperations,
                 onFailure = { step, error ->
                     log.e(error) { "Activity sync step failed profile=$profileId step=$step" }
