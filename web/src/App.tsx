@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import AuthPage, { type AuthMode } from './AuthPage';
 import AuraWebPage from './AuraWebPage';
+import LinkDevicePage from './LinkDevicePage';
 import WatchPage from './WatchPage';
 import type { User } from '@supabase/supabase-js';
 import { supabase } from './supabase';
@@ -85,8 +86,6 @@ export default function App() {
           window.location.pathname === '/account/signup' ||
           window.location.pathname === '/login' ||
           window.location.pathname === '/signup' ||
-          window.location.pathname === '/tv-login' ||
-          window.location.pathname === '/link' ||
           window.location.pathname === '/auth/callback')
       ) {
         const params = new URLSearchParams(window.location.search);
@@ -144,6 +143,7 @@ export default function App() {
     ? { type: watchMatch[1] as 'movie' | 'series', id: decodeURIComponent(watchMatch[2]) }
     : null;
   const isAuraWeb = pathname === '/auraweb';
+  const isLinkDevice = pathname === '/link' || pathname === '/tv-login';
 
   const authMode: AuthMode | null =
     pathname === '/account/signup' || pathname === '/signup'
@@ -153,8 +153,6 @@ export default function App() {
         : pathname === '/account' ||
             pathname === '/account/login' ||
             pathname === '/login' ||
-            pathname === '/tv-login' ||
-            pathname === '/link' ||
             pathname === '/auth/callback'
           ? 'login'
           : null;
@@ -164,6 +162,8 @@ export default function App() {
       document.title = 'Watch | AuraWeb';
     } else if (isAuraWeb) {
       document.title = 'AuraWeb | AuraMovies';
+    } else if (isLinkDevice) {
+      document.title = 'Link Device | AuraMovies';
     } else if (authMode === 'login') {
       document.title = 'Log in | AuraMovies';
     } else if (authMode === 'signup') {
@@ -173,7 +173,7 @@ export default function App() {
     } else {
       document.title = 'AuraMovies - Watch your library, anywhere';
     }
-  }, [authMode, isAuraWeb]);
+  }, [authMode, isAuraWeb, isLinkDevice]);
 
   const currentTab = PLATFORM_TABS.find((t) => t.key === activeTab) ?? PLATFORM_TABS[0];
 
@@ -317,6 +317,8 @@ export default function App() {
         />
       ) : isAuraWeb ? (
         <AuraWebPage user={user} onNavigate={navigate} />
+      ) : isLinkDevice ? (
+        <LinkDevicePage user={user} onNavigate={navigate} />
       ) : authMode ? (
         <AuthPage mode={authMode} user={user} onNavigate={navigate} />
       ) : (
