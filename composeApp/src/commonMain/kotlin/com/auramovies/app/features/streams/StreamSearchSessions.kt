@@ -23,7 +23,9 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import auramovies.composeapp.generated.resources.Res
 import auramovies.composeapp.generated.resources.streams_failed_to_load_scraper
@@ -237,6 +239,7 @@ private fun CoroutineScope.launchStreamSearchTasks(
     onCompletion: (StreamLoadCompletion) -> Unit,
 ) {
     val log = Logger.withTag("StreamSearch")
+    val streamFetchSemaphore = Semaphore(16)
     targets.streamAddons.forEach { addon ->
         launch {
             val url = buildAddonResourceUrl(
@@ -247,7 +250,9 @@ private fun CoroutineScope.launchStreamSearchTasks(
             )
             log.d { "Fetching streams from: $url" }
             val group = runCatchingUnlessCancelled {
-                val payload = fetchAddonResponseText(url = url, forceRefresh = forceRefresh)
+                val payload = streamFetchSemaphore.withPermit {
+                    fetchAddonResponseText(url = url, forceRefresh = forceRefresh)
+                }
                 StreamParser.parse(
                     payload = payload,
                     addonName = addon.addonName,

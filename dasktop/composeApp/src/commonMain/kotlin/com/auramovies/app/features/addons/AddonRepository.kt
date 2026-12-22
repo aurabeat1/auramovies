@@ -27,6 +27,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -68,6 +70,7 @@ object AddonRepository {
     private var initialized = false
     private var currentProfileId: Int = 1
     private val activeRefreshJobs = AddonRefreshJobs()
+    private val manifestFetchSemaphore = Semaphore(12)
     private val pushJobsByProfile = mutableMapOf<Int, Job>()
 
     fun initialize() {
@@ -331,10 +334,12 @@ object AddonRepository {
             val job = context.job
             markRefreshing(manifestUrl, job)
             val result = runCatching {
-                val payload = fetchAddonResponseText(
-                    url = manifestUrl,
-                    forceRefresh = forceRefresh,
-                )
+                val payload = manifestFetchSemaphore.withPermit {
+                    fetchAddonResponseText(
+                        url = manifestUrl,
+                        forceRefresh = forceRefresh,
+                    )
+                }
                 AddonManifestParser.parse(
                     manifestUrl = manifestUrl,
                     payload = payload,
