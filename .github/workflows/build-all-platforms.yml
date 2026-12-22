@@ -189,6 +189,33 @@ jobs:
             "SUPPORTERS_API_BASE_URL=https://auramovies-umber.vercel.app/",
             "SUPPORT_URL=https://auramovies-umber.vercel.app/#supporters"
           ) | Set-Content -Path local.properties
+      - name: Fetch Windows libmpv-2.dll
+        shell: pwsh
+        run: |
+          $target = "composeApp\src\desktopMain\native\windows\runtime\libmpv-2.dll"
+          $needsFetch = -not (Test-Path $target)
+          if (-not $needsFetch) {
+            $firstLine = Get-Content $target -TotalCount 1 -ErrorAction SilentlyContinue
+            if ($firstLine -like "version https://git-lfs.github.com/*") {
+              $needsFetch = $true
+            }
+          }
+          if ($needsFetch) {
+            $tmp = Join-Path $env:RUNNER_TEMP "nuvio-windows-runtime"
+            if (Test-Path $tmp) { Remove-Item -Recurse -Force $tmp }
+            git lfs install --skip-repo
+            git clone --depth 1 --filter=blob:none --sparse https://github.com/NuvioMedia/NuvioDesktop.git $tmp
+            git -C $tmp sparse-checkout set "composeApp/src/desktopMain/native/windows/runtime"
+            git -C $tmp lfs pull --include="composeApp/src/desktopMain/native/windows/runtime/libmpv-2.dll" --exclude=""
+            New-Item -ItemType Directory -Force -Path (Split-Path $target) | Out-Null
+            Copy-Item -Force (Join-Path $tmp "composeApp\src\desktopMain\native\windows\runtime\libmpv-2.dll") $target
+            Remove-Item -Recurse -Force $tmp
+          }
+          $size = (Get-Item $target).Length
+          Write-Host "libmpv-2.dll size: $size bytes"
+          if ($size -lt 10000000) {
+            throw "libmpv-2.dll is missing or still an LFS pointer ($size bytes)"
+          }
       - name: Build Windows MSI
         shell: pwsh
         run: |
