@@ -240,10 +240,6 @@ class AddonPreferences @Inject constructor(
 
     private fun getDefaultAddons(): Set<String> = setOf(
         "https://v3-cinemeta.strem.io",
-        "https://opensubtitles-v3.strem.io",
-        "https://torrentio.strem.fun/language=japanese,russian,italian,portuguese,spanish,latino,korean,chinese,taiwanese,french,german,dutch,hindi,telugu,tamil,polish,lithuanian,latvian,estonian,czech,slovakian,slovenian,hungarian,romanian,bulgarian,serbian,croatian,ukrainian,greek,danish,finnish,swedish,norwegian,turkish,arabic,persian,hebrew,vietnamese,indonesian,malay,thai|qualityfilter=brremux,nonthreed,cam,unknown,hdrall,4k,dolbyvision,1080p,dolbyvisionwithhdr,720p,threed,other,480p,scr",
-        "https://pengu.uk/%7B%22auth_token%22%3A%22PT3H_LCqRABc9Y35ZH6K3cm18MzG0gRSAZSOtw3N-e8%22%7D",
-        "https://hd.plavio.site/u/BbyuOIqk3DRntQ-AMJiqqA",
-        "https://aiometadata.elfhosted.com/stremio/78df81d7-e0e7-4147-99cc-81af7725e43e"
+        "https://opensubtitles-v3.strem.io"
     )
 }

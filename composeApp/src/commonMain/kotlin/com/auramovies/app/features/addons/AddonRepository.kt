@@ -70,56 +70,6 @@ object AddonRepository {
     private val activeRefreshJobs = AddonRefreshJobs()
     private val pushJobsByProfile = mutableMapOf<Int, Job>()
 
-    // Default Auramovies plugin manifest URLs
-    private val defaultAddonUrls = listOf(
-        "https://raw.githubusercontent.com/yoruix/auramovies-providers/refs/heads/main/manifest.json",
-        "https://raw.githubusercontent.com/D3adlyRocket/All-in-One-Auramovies/refs/heads/main/manifest.json",
-        "https://raw.githubusercontent.com/phisher98/phisher-auramovies-providers/refs/heads/main/manifest.json",
-        "https://raw.githubusercontent.com/michat88/auramovies-providers/refs/heads/main/manifest.json",
-        "https://raw.githubusercontent.com/Abinanthankv/AuramoviesRepo/refs/heads/master/manifest.json",
-        "https://raw.githubusercontent.com/nvmindl/auramovies-providers/refs/heads/main/manifest.json",
-        "https://raw.githubusercontent.com/saimuelbr/saimuel-auramovies-repo/refs/heads/main/manifest.json",
-        "https://raw.githubusercontent.com/realbestia1/auramovies-providers-it/refs/heads/main/manifest.json",
-        "https://raw.githubusercontent.com/Gowaru/gowaru-auramovies-providers/refs/heads/main/manifest.json",
-        "https://raw.githubusercontent.com/mooncrown04/auramoviestr/refs/heads/main/manifest.json",
-        "https://raw.githubusercontent.com/KennethJYS/Auramovies-Providers-Latino/refs/heads/main/manifest.json",
-        // CloudStream extensions - these are repo.json files, not addon manifests
-        // They will fail to load but are included for reference
-        "https://raw.githubusercontent.com/recloudstream/extensions/master/repo.json",
-        "https://raw.githubusercontent.com/self-similarity/MegaRepo/builds/repo.json",
-        "https://raw.githubusercontent.com/phisher98/cloudstream-extensions-phisher/refs/heads/builds/repo.json",
-        "https://raw.githubusercontent.com/SaurabhKaperwan/CSX/builds/CS.json",
-        "https://raw.githubusercontent.com/Abodabodd/re-3arabi/refs/heads/main/repo",
-        "https://raw.githubusercontent.com/TeKuma25/IndoStream/builds/repo.json",
-        "https://raw.githubusercontent.com/duro92/ExtCloud/main/repo.json",
-        "https://raw.githubusercontent.com/Asm0d3usX/CloudX/builds/repo.json",
-        "https://raw.githubusercontent.com/doGior/doGiorsHadEnough/refs/heads/builds/repo.json",
-        "https://raw.githubusercontent.com/NivinCNC/CNCVerse-Cloud-Stream-Extension/refs/heads/builds/CNC.json",
-        "https://pastebin.com/raw/qndZtL6D",
-        "https://raw.githubusercontent.com/Kraptor123/cs-Karma/refs/heads/master/repo.json",
-        "https://codeberg.org/CakesTwix/cloudstream-extensions-uk/raw/branch/master/repo.json",
-        "https://raw.githubusercontent.com/sarapcanagii/Pitipitii/master/repo.json",
-        "https://raw.githubusercontent.com/lawlietbr/lietrepo/refs/heads/main/builds/repo.json",
-        "https://pastebin.com/raw/Cd2g2tfz",
-        "https://raw.githubusercontent.com/Gian-Fr/ItalianProvider/builds/repo.json",
-        "https://raw.githubusercontent.com/Sushan64/NetMirror-Extension/refs/heads/builds/Netflix.json",
-        "https://raw.githubusercontent.com/redowan99/Redowan-CloudStream/master/repo.json",
-        "https://raw.githubusercontent.com/saimuelbr/saimuelrepo/refs/heads/main/builds/repo.json",
-        "https://raw.githubusercontent.com/ycngmn/CuxPlug/refs/heads/main/repo.json",
-        "https://gitlab.com/tearrs/cloudstream-vietnamese/-/raw/main/repo.json",
-        "https://raw.githubusercontent.com/Kraptor123/cs-kraptor/refs/heads/master/repo.json",
-        "https://raw.githubusercontent.com/Bnyro/GermanProviders/refs/heads/master/repo.json",
-        "https://raw.githubusercontent.com/Luna712/Luna712-CloudStream-Extensions/28885d17ceb7f24782b732b6056085c14c1fd027/repo.json",
-        "https://raw.githubusercontent.com/zzikozz/frenchCS/refs/heads/main/repo.json",
-        "https://raw.githubusercontent.com/tOntOnbOuLii/GramFlix/main/repo.json",
-        // Private/authenticated Torrentio manifest - requires valid auth token
-        "https://pengu.uk/%7B%22auth_token%22%3A%22PT3H_LCqRABc9Y35ZH6K3cm18MzG0gRSAZSOtw3N-e8%22%7D/manifest.json",
-        // Torrentio manifest with language/quality filters
-        "https://torrentio.strem.fun/language=japanese,russian,italian,portuguese,spanish,latino,korean,chinese,taiwanese,french,german,dutch,hindi,telugu,tamil,polish,lithuanian,latvian,estonian,czech,slovakian,slovenian,hungarian,romanian,bulgarian,serbian,croatian,ukrainian,greek,danish,finnish,swedish,norwegian,turkish,arabic,persian,hebrew,vietnamese,indonesian,malay,thai|qualityfilter=brremux,nonthreed,cam,unknown,hdrall,4k,dolbyvision,1080p,dolbyvisionwithhdr,720p,threed,other,480p,scr/manifest.json",
-        "https://hd.plavio.site/u/BbyuOIqk3DRntQ-AMJiqqA/manifest.json",
-        "https://aiometadata.elfhosted.com/stremio/78df81d7-e0e7-4147-99cc-81af7725e43e/manifest.json",
-    ).distinct()
-
     fun initialize() {
         val effectiveProfileId = resolveEffectiveProfileId(ProfileRepository.activeProfileId)
         if (initialized) return
@@ -130,25 +80,19 @@ object AddonRepository {
         val storedUrls = dedupeManifestUrls(AddonStorage.loadInstalledAddonUrls(currentProfileId))
         val enabledByUrl = loadLocalEnabledStates()
         log.d { "initialize() — local addon count: ${storedUrls.size}" }
-
-        // If no locally configured addons, use default Auramovies plugins
-        val allUrls = if (storedUrls.isEmpty()) {
-            defaultAddonUrls
-        } else {
-            storedUrls + defaultAddonUrls
-        }.distinct()
+        if (storedUrls.isEmpty()) return
 
         val existingByUrl = _uiState.value.addons.associateBy(ManagedAddon::manifestUrl)
         _uiState.value = AddonsUiState(
-            addons = allUrls.map { manifestUrl ->
+            addons = storedUrls.map { manifestUrl ->
                 existingByUrl[manifestUrl].toPendingAddon(
                     manifestUrl = manifestUrl,
-                    enabled = storedUrls.isEmpty() || (enabledByUrl[manifestUrl] ?: true),
+                    enabled = enabledByUrl[manifestUrl],
                 )
             },
         )
 
-        allUrls.forEach { manifestUrl ->
+        storedUrls.forEach { manifestUrl ->
             val existing = existingByUrl[manifestUrl]
             val addon = _uiState.value.addons.firstOrNull { it.manifestUrl == manifestUrl }
             if (addon?.enabled == true && (existing == null || (addon.manifest == null && !addon.isRefreshing))) {
