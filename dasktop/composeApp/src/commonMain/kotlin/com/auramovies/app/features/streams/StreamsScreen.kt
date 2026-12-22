@@ -37,11 +37,15 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -785,15 +789,19 @@ internal fun StreamList(
     val hasAnyStreams = filteredGroups.any { it.streams.isNotEmpty() }
     val anyLoading = filteredGroups.any { it.isLoading }
     var selectedQuality by remember { mutableStateOf("All") }
-    val qualityFilteredGroups = remember(filteredGroups, selectedQuality) {
-        if (selectedQuality == "All") {
-            filteredGroups
-        } else {
-            filteredGroups.map { group ->
-                group.copy(
-                    streams = group.streams.filter { streamMatchesQualityFilter(it, selectedQuality) },
-                )
-            }
+    var searchQuery by remember { mutableStateOf("") }
+    val qualityFilteredGroups = remember(filteredGroups, selectedQuality, searchQuery) {
+        val trimmedQuery = searchQuery.trim().lowercase()
+        filteredGroups.map { group ->
+            group.copy(
+                streams = group.streams.filter { stream ->
+                    streamMatchesQualityFilter(stream, selectedQuality) &&
+                        (trimmedQuery.isEmpty() ||
+                            streamSearchableText(stream).contains(trimmedQuery) ||
+                            stream.addonName.lowercase().contains(trimmedQuery) ||
+                            stream.sourceName.orEmpty().lowercase().contains(trimmedQuery))
+                },
+            )
         }
     }
     val hasAnyQualityStreams = qualityFilteredGroups.any { it.streams.isNotEmpty() }
@@ -857,6 +865,12 @@ internal fun StreamList(
                 }
             }
             if (hasAnyStreams) {
+                item(key = "source_search_bar") {
+                    SourceSearchBar(
+                        query = searchQuery,
+                        onQueryChange = { searchQuery = it },
+                    )
+                }
                 item(key = "quality_filter_chips") {
                     QualityFilterChipRow(
                         selectedQuality = selectedQuality,
@@ -1037,31 +1051,59 @@ private fun LazyListScope.streamSection(
                 stream.needsLocalDebridResolve &&
                     !AppFeaturePolicy.p2pEnabled &&
                     !(debridEnabled && stream.isAddonDebridCandidate)
-            StreamCard(
-                stream = stream,
-                enabled = isSelectable || isUnsupportedTorrentStream,
-                appendInstantServiceToDefaultName = appendInstantServiceToDefaultName,
-                showFileSizeBadges = showFileSizeBadges,
-                showAddonLogo = showAddonLogo,
-                badgePlacement = badgePlacement,
-                onClick = {
-                    if (isSelectable) {
-                        onStreamSelected(stream, resumePositionMs, resumeProgressFraction)
-                    } else if (isUnsupportedTorrentStream) {
-                        AuramoviesToastController.show(torrentNotSupportedText)
+            val canDownloadOrAct = stream.playableDirectUrl != null ||
+                stream.shouldOpenExternally ||
+                stream.isAddonDebridCandidate ||
+                stream.serverTarget != null
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(modifier = Modifier.weight(1f)) {
+                    StreamCard(
+                        stream = stream,
+                        enabled = isSelectable || isUnsupportedTorrentStream,
+                        appendInstantServiceToDefaultName = appendInstantServiceToDefaultName,
+                        showFileSizeBadges = showFileSizeBadges,
+                        showAddonLogo = showAddonLogo,
+                        badgePlacement = badgePlacement,
+                        onClick = {
+                            if (isSelectable) {
+                                onStreamSelected(stream, resumePositionMs, resumeProgressFraction)
+                            } else if (isUnsupportedTorrentStream) {
+                                AuramoviesToastController.show(torrentNotSupportedText)
+                            }
+                        },
+                        onLongClick = {
+                            if (canDownloadOrAct) {
+                                onStreamLongPress(stream)
+                            }
+                        },
+                        onSecondaryClick = { position ->
+                            if (canDownloadOrAct) {
+                                onStreamSecondaryClick(stream, position)
+                            }
+                        },
+                    )
+                }
+                if (canDownloadOrAct) {
+                    Spacer(modifier = Modifier.width(6.dp))
+                    IconButton(
+                        onClick = { onStreamLongPress(stream) },
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Download,
+                            contentDescription = "Download or options",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
+                        )
                     }
-                },
-                onLongClick = {
-                    if (stream.playableDirectUrl != null || stream.shouldOpenExternally || stream.isAddonDebridCandidate) {
-                        onStreamLongPress(stream)
-                    }
-                },
-                onSecondaryClick = { position ->
-                    if (stream.playableDirectUrl != null || stream.shouldOpenExternally || stream.isAddonDebridCandidate) {
-                        onStreamSecondaryClick(stream, position)
-                    }
-                },
-            )
+                }
+            }
             Spacer(modifier = Modifier.height(10.dp))
         }
     }
@@ -1103,6 +1145,39 @@ private fun streamMatchesQualityFilter(stream: StreamItem, quality: String): Boo
         "480p" -> Regex("""(480|360|\bsd\b|dvdrip|dvdscr|hdcam|\bcam\b)""").containsMatchIn(text)
         else -> true
     }
+}
+
+@Composable
+private fun SourceSearchBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+) {
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 8.dp),
+        singleLine = true,
+        shape = RoundedCornerShape(14.dp),
+        placeholder = { Text("Search sources (4K, Hindi, Dual, x265...)") },
+        leadingIcon = {
+            Icon(
+                imageVector = Icons.Rounded.Search,
+                contentDescription = null,
+            )
+        },
+        trailingIcon = if (query.isNotEmpty()) {
+            {
+                IconButton(onClick = { onQueryChange("") }) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "Clear search",
+                    )
+                }
+            }
+        } else null,
+    )
 }
 
 @Composable
