@@ -9,7 +9,12 @@ engine_root="${AURAMOVIES_ENGINE_ROOT:-${repository_root}/../auramovies-engine}"
 engine_framework="${engine_root}/platform/apple/AuramoviesEngine.xcframework"
 
 if [[ ! -f "${repository_root}/MPVKit/Package.swift" ]]; then
-    git -C "${repository_root}" submodule update --init --depth 1 MPVKit
+    if git -C "${repository_root}" ls-files --stage MPVKit | grep -q .; then
+        git -C "${repository_root}" submodule update --init --depth 1 MPVKit
+    else
+        rm -rf "${repository_root}/MPVKit"
+        git clone --depth 1 --branch Nuvio https://github.com/NuvioMedia/MPVKit.git "${repository_root}/MPVKit"
+    fi
 fi
 
 # The Usenet engine as a static library (iOS apps cannot start its Android sidecar process).

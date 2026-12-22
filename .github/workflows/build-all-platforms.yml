@@ -125,9 +125,9 @@ jobs:
           chmod +x ./gradlew
           set +e
           ./gradlew :app:assembleFullDebug \
-            -Dorg.gradle.jvmargs="-Xmx4096m -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8" \
+            -Dorg.gradle.jvmargs="-Xmx6144m -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8" \
             -Dkotlin.daemon.jvmargs="-Xmx2048m" \
-            --no-daemon --no-configuration-cache --console=plain 2>&1 | tee build.log
+            --max-workers=2 --no-daemon --no-configuration-cache --console=plain 2>&1 | tee build.log
           EXIT=${PIPESTATUS[0]}
           if [ "$EXIT" -ne 0 ]; then
             echo "### Android TV Build Error" >> "$GITHUB_STEP_SUMMARY"
@@ -312,6 +312,22 @@ jobs:
             echo "SUPPORTERS_API_BASE_URL=https://auramovies-umber.vercel.app/"
             echo "SUPPORT_URL=https://auramovies-umber.vercel.app/#supporters"
           } > local.properties
+      - name: Fetch macOS arm64 libmpv runtime
+        run: |
+          target="composeApp/src/desktopMain/native/macos/runtime/arm64"
+          if [ ! -f "${target}/libmpv.2.dylib" ] || head -n 1 "${target}/libmpv.2.dylib" | grep -q "git-lfs"; then
+            tmp="$(mktemp -d "${RUNNER_TEMP}/nuvio-macos-runtime.XXXXXX")"
+            git lfs install --skip-repo
+            git clone --depth 1 --filter=blob:none --sparse https://github.com/NuvioMedia/NuvioDesktop.git "${tmp}/desktop"
+            git -C "${tmp}/desktop" sparse-checkout set "composeApp/src/desktopMain/native/macos/runtime/arm64"
+            git -C "${tmp}/desktop" lfs pull --include="composeApp/src/desktopMain/native/macos/runtime/arm64/**" --exclude=""
+            rm -rf "${target}"
+            mkdir -p "$(dirname "${target}")"
+            cp -R "${tmp}/desktop/composeApp/src/desktopMain/native/macos/runtime/arm64" "${target}"
+            rm -rf "${tmp}"
+          fi
+          test -f "${target}/libmpv.2.dylib"
+          ls -lh "${target}/libmpv.2.dylib"
       - name: Build macOS DMG
         run: |
           chmod +x ./gradlew
