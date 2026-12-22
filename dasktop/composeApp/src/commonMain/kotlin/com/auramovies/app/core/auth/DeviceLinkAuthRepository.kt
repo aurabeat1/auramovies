@@ -109,9 +109,9 @@ object DeviceLinkAuthRepository {
             put("p_device_name", deviceName)
             put("p_device_type", "mobile")
         }
-        return SupabaseProvider.client.postgrest
+        val response = SupabaseProvider.client.postgrest
             .rpc("start_device_login_session", params)
-            .decodeList<DeviceLinkStartResponse>()
+        return json.decodeFromString<List<DeviceLinkStartResponse>>(response.data)
             .firstOrNull()
             ?.takeIf {
                 it.deviceCode.isNotBlank() &&
@@ -134,9 +134,9 @@ object DeviceLinkAuthRepository {
                     put("p_code", session.deviceCode)
                     put("p_device_nonce", nonce)
                 }
-                SupabaseProvider.client.postgrest
+                val pollResponse = SupabaseProvider.client.postgrest
                     .rpc("poll_tv_login_session", params)
-                    .decodeList<DeviceLinkPollResponse>()
+                json.decodeFromString<List<DeviceLinkPollResponse>>(pollResponse.data)
                     .firstOrNull()
                     ?: throw DeviceLinkAuthException(DeviceLinkAuthFailure.Complete)
             } catch (error: CancellationException) {
@@ -205,13 +205,17 @@ internal fun formatDeviceLinkCode(value: String): String {
 private data class DeviceLinkStartResponse(
     @SerialName("device_code") val deviceCode: String,
     @SerialName("user_code") val userCode: String,
+    @SerialName("verification_uri") val verificationUri: String? = null,
     @SerialName("verification_uri_complete") val verificationUriComplete: String,
+    @SerialName("expires_at") val expiresAt: String? = null,
     @SerialName("poll_interval_seconds") val pollIntervalSeconds: Int = 3,
 )
 
 @Serializable
 private data class DeviceLinkPollResponse(
     val status: String,
+    @SerialName("expires_at") val expiresAt: String? = null,
+    @SerialName("poll_interval_seconds") val pollIntervalSeconds: Int? = null,
 )
 
 @Serializable
