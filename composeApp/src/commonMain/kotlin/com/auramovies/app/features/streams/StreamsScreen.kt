@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -702,6 +703,19 @@ internal fun StreamList(
     val hasGroups = filteredGroups.isNotEmpty()
     val hasAnyStreams = filteredGroups.any { it.streams.isNotEmpty() }
     val anyLoading = filteredGroups.any { it.isLoading }
+    var selectedQuality by remember { mutableStateOf("All") }
+    val qualityFilteredGroups = remember(filteredGroups, selectedQuality) {
+        if (selectedQuality == "All") {
+            filteredGroups
+        } else {
+            filteredGroups.map { group ->
+                group.copy(
+                    streams = group.streams.filter { streamMatchesQualityFilter(it, selectedQuality) },
+                )
+            }
+        }
+    }
+    val hasAnyQualityStreams = qualityFilteredGroups.any { it.streams.isNotEmpty() }
     val torrentNotSupportedText = stringResource(Res.string.streams_torrent_not_supported)
     val fetchingText = stringResource(Res.string.streams_fetching)
     val findingStreamsText = stringResource(Res.string.streams_finding_streams)
@@ -755,6 +769,14 @@ internal fun StreamList(
                 }
             }
         }
+        if (hasAnyStreams) {
+            item(key = "quality_filter_chips") {
+                QualityFilterChipRow(
+                    selectedQuality = selectedQuality,
+                    onQualitySelected = { selectedQuality = it },
+                )
+            }
+        }
         when {
             hasGroups && anyLoading && !hasAnyStreams -> {
                 item {
@@ -768,8 +790,19 @@ internal fun StreamList(
                 }
             }
 
+            !hasAnyQualityStreams && selectedQuality != "All" -> {
+                item {
+                    Text(
+                        text = "No $selectedQuality streams found. Try All or another quality.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 20.dp),
+                    )
+                }
+            }
+
             else -> {
-                filteredGroups.forEachIndexed { groupIndex, group ->
+                qualityFilteredGroups.forEachIndexed { groupIndex, group ->
                     streamSection(
                         sectionKey = streamSectionRenderKey(groupIndex = groupIndex, group = group),
                         group = group,
@@ -889,6 +922,61 @@ internal fun streamSectionRenderKey(
     groupIndex: Int,
     group: AddonStreamGroup,
 ): String = "$groupIndex:${group.addonId}"
+
+private val STREAM_QUALITY_FILTER_OPTIONS = listOf("All", "4K", "1080p", "720p", "480p")
+
+private fun streamMatchesQualityFilter(stream: StreamItem, quality: String): Boolean {
+    if (quality == "All") return true
+    val text = buildString {
+        append(stream.name.orEmpty()).append(' ')
+        append(stream.title.orEmpty()).append(' ')
+        append(stream.description.orEmpty()).append(' ')
+        append(stream.behaviorHints.filename.orEmpty())
+    }.lowercase()
+    return when (quality) {
+        "4K" -> Regex("""\b(4k|2160p|2160|uhd)\b""").containsMatchIn(text)
+        "1080p" -> Regex("""\b(1080p|1080i|1080|fhd|full\s*hd)\b""").containsMatchIn(text)
+        "720p" -> Regex("""\b(720p|720)\b""").containsMatchIn(text) ||
+            (Regex("""\bhd\b""").containsMatchIn(text) && !Regex("""\b(4k|2160|1080|fhd)\b""").containsMatchIn(text))
+        "480p" -> Regex("""\b(480p|480|360p|sd|dvdrip|dvdscr|cam|hdcam|ts)\b""").containsMatchIn(text)
+        else -> true
+    }
+}
+
+@Composable
+private fun QualityFilterChipRow(
+    selectedQuality: String,
+    onQualitySelected: (String) -> Unit,
+) {
+    LazyRow(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(STREAM_QUALITY_FILTER_OPTIONS) { quality ->
+            val selected = quality == selectedQuality
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(
+                        if (selected) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                    )
+                    .clickable { onQualitySelected(quality) }
+                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = quality,
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = if (selected) MaterialTheme.colorScheme.onPrimary
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
 
 internal fun streamCardRenderKey(
     sectionKey: String,
