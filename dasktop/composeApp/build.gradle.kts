@@ -976,8 +976,8 @@ val usenetEngineFileName = if (isWindowsHost) "auramovies-usenet.exe" else "aura
 val downloadUsenetEngine = tasks.register<DownloadUsenetEngineTask>("downloadUsenetEngine") {
     enabled = usenetEngineTarget != null
     val target = usenetEngineTarget ?: "none"
-    val asset = "auramovies-usenet-$target" + if (isWindowsHost) ".exe" else ""
-    url.set("https://github.com/AuramoviesMedia/auramovies-usenet-engine/releases/download/$usenetEngineRelease/$asset")
+    val asset = "nuvio-usenet-$target" + if (isWindowsHost) ".exe" else ""
+    url.set("https://github.com/NuvioMedia/nuvio-usenet-engine/releases/download/$usenetEngineRelease/$asset")
     sha256.set(usenetEngineSha256[target].orEmpty())
     outputFile.set(layout.buildDirectory.file("usenet-engine/$usenetEngineRelease/$target/$usenetEngineFileName"))
 }

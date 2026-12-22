@@ -7,7 +7,7 @@
     "x86_64": "f80f7f042072e1ea91af1648e10ec9b62932b18f0438d0ccf1a69931c7c3b8ff",
     "x86": "5ec821a3a44baa5dcf75cf1d8453e0d6ec92e0cd326aa06cb481edde40e105b2"
   },
-  "downloadBaseUrl": "https://github.com/Auramovies/auramovies-usenet-engine/releases/download/usenet-native-cbd2eff07c6471de",
+  "downloadBaseUrl": "https://github.com/NuvioMedia/nuvio-usenet-engine/releases/download/usenet-native-cbd2eff07c6471de",
   "toolchain": {
     "go": "go version go1.27.2 linux/amd64",
     "ndk": "29.0.14206865"
