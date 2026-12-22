@@ -31,26 +31,29 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
-      - name: Accept Android SDK licenses
-        run: yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
       - name: Configure local.properties
         env:
           SUPABASE_URL: ${{ secrets.AURAMOVIES_SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.AURAMOVIES_SUPABASE_ANON_KEY }}
         run: |
-          cat <<EOF > local.properties
-          sdk.dir=${ANDROID_HOME}
-          AURAMOVIES_SUPABASE_URL=${SUPABASE_URL}
-          AURAMOVIES_SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}
-          AURAMOVIES_SUPABASE_FALLBACK_URL=${SUPABASE_URL}
-          TV_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login
-          DEVICE_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login
-          SUPPORTERS_API_BASE_URL=https://auramovies-umber.vercel.app/
-          SUPPORT_URL=https://auramovies-umber.vercel.app/#supporters
-          EOF
-      - run: chmod +x ./gradlew && ./gradlew :androidApp:assembleFullDebug --no-daemon --stacktrace
+          {
+            echo "AURAMOVIES_SUPABASE_URL=${SUPABASE_URL}"
+            echo "AURAMOVIES_SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}"
+            echo "AURAMOVIES_SUPABASE_FALLBACK_URL=${SUPABASE_URL}"
+            echo "TV_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login"
+            echo "DEVICE_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login"
+            echo "SUPPORTERS_API_BASE_URL=https://auramovies-umber.vercel.app/"
+            echo "SUPPORT_URL=https://auramovies-umber.vercel.app/#supporters"
+          } > local.properties
+      - name: Build Full Debug APK
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :androidApp:assembleFullDebug \
+            -Pauramovies.android.distribution=full \
+            -Pauramovies.ios.distribution=appstore \
+            --no-daemon --stacktrace
       - uses: actions/upload-artifact@v4
         with:
           name: auramovies-android-mobile-apk
@@ -70,26 +73,46 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
-      - name: Accept Android SDK licenses
-        run: yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-      - name: Configure TV local.properties
+      - name: Configure TV local properties
         env:
           SUPABASE_URL: ${{ secrets.AURAMOVIES_SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.AURAMOVIES_SUPABASE_ANON_KEY }}
         run: |
-          cat <<EOF > local.properties
-          sdk.dir=${ANDROID_HOME}
-          AURAMOVIES_SUPABASE_URL=${SUPABASE_URL}
-          AURAMOVIES_SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}
-          AURAMOVIES_SUPABASE_FALLBACK_URL=${SUPABASE_URL}
-          TV_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login
-          DEVICE_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login
-          SUPPORTERS_API_BASE_URL=https://auramovies-umber.vercel.app/
-          SUPPORT_URL=https://auramovies-umber.vercel.app/#supporters
-          EOF
-      - run: chmod +x ./gradlew && ./gradlew :app:assembleFullDebug --no-daemon --stacktrace
+          {
+            echo "AURAMOVIES_SUPABASE_URL=${SUPABASE_URL}"
+            echo "AURAMOVIES_SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}"
+            echo "AURAMOVIES_SUPABASE_FALLBACK_URL=${SUPABASE_URL}"
+            echo "TV_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login"
+            echo "DEVICE_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login"
+            echo "SUPPORTERS_API_BASE_URL=https://auramovies-umber.vercel.app/"
+            echo "SUPPORT_URL=https://auramovies-umber.vercel.app/#supporters"
+          } > local.properties
+          touch local.dev.properties
+      - name: Prepare CI debug signing keystore
+        run: |
+          keytool -genkeypair \
+            -keystore "${RUNNER_TEMP}/ci-debug.jks" \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -dname "CN=Android Debug,O=Android,C=US" \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000
+          {
+            echo "AURAMOVIES_RELEASE_STORE_FILE=${RUNNER_TEMP}/ci-debug.jks"
+            echo "AURAMOVIES_RELEASE_KEY_ALIAS=androiddebugkey"
+            echo "AURAMOVIES_RELEASE_KEY_PASSWORD=android"
+            echo "AURAMOVIES_RELEASE_STORE_PASSWORD=android"
+          } >> "${GITHUB_ENV}"
+      - name: Fetch Usenet prebuilts
+        run: python3 native/usenet/scripts/fetch_prebuilts.py || true
+      - name: Build TV Full Debug APK
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :app:assembleFullDebug --no-daemon --stacktrace
       - uses: actions/upload-artifact@v4
         with:
           name: auramovies-android-tv-apk
@@ -109,7 +132,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'
       - uses: gradle/actions/setup-gradle@v4
       - name: Configure Desktop local.properties
         env:
@@ -117,16 +140,17 @@ jobs:
           SUPABASE_ANON_KEY: ${{ secrets.AURAMOVIES_SUPABASE_ANON_KEY }}
         shell: pwsh
         run: |
-          @"
-          AURAMOVIES_SUPABASE_URL=$env:SUPABASE_URL
-          AURAMOVIES_SUPABASE_ANON_KEY=$env:SUPABASE_ANON_KEY
-          AURAMOVIES_SUPABASE_FALLBACK_URL=$env:SUPABASE_URL
-          TV_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login
-          DEVICE_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login
-          SUPPORTERS_API_BASE_URL=https://auramovies-umber.vercel.app/
-          SUPPORT_URL=https://auramovies-umber.vercel.app/#supporters
-          "@ | Set-Content -Path local.properties
-      - run: ./gradlew.bat :composeApp:packageMsi --no-daemon --stacktrace
+          @(
+            "AURAMOVIES_SUPABASE_URL=$env:SUPABASE_URL",
+            "AURAMOVIES_SUPABASE_ANON_KEY=$env:SUPABASE_ANON_KEY",
+            "AURAMOVIES_SUPABASE_FALLBACK_URL=$env:SUPABASE_URL",
+            "TV_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login",
+            "DEVICE_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login",
+            "SUPPORTERS_API_BASE_URL=https://auramovies-umber.vercel.app/",
+            "SUPPORT_URL=https://auramovies-umber.vercel.app/#supporters"
+          ) | Set-Content -Path local.properties
+      - name: Build Windows MSI
+        run: ./gradlew.bat :composeApp:packageMsi --no-daemon --stacktrace
       - uses: actions/upload-artifact@v4
         with:
           name: auramovies-desktop-windows
@@ -134,7 +158,7 @@ jobs:
           retention-days: 14
 
   desktop-linux:
-    name: Desktop Linux (.deb / .AppImage)
+    name: Desktop Linux (.deb)
     if: ${{ inputs.platform == 'all' || inputs.platform == 'desktop-linux' }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -146,23 +170,26 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'
       - uses: gradle/actions/setup-gradle@v4
       - name: Configure Desktop local.properties
         env:
           SUPABASE_URL: ${{ secrets.AURAMOVIES_SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.AURAMOVIES_SUPABASE_ANON_KEY }}
         run: |
-          cat <<EOF > local.properties
-          AURAMOVIES_SUPABASE_URL=${SUPABASE_URL}
-          AURAMOVIES_SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}
-          AURAMOVIES_SUPABASE_FALLBACK_URL=${SUPABASE_URL}
-          TV_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login
-          DEVICE_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login
-          SUPPORTERS_API_BASE_URL=https://auramovies-umber.vercel.app/
-          SUPPORT_URL=https://auramovies-umber.vercel.app/#supporters
-          EOF
-      - run: chmod +x ./gradlew && ./gradlew :composeApp:packageDeb --no-daemon --stacktrace
+          {
+            echo "AURAMOVIES_SUPABASE_URL=${SUPABASE_URL}"
+            echo "AURAMOVIES_SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}"
+            echo "AURAMOVIES_SUPABASE_FALLBACK_URL=${SUPABASE_URL}"
+            echo "TV_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login"
+            echo "DEVICE_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login"
+            echo "SUPPORTERS_API_BASE_URL=https://auramovies-umber.vercel.app/"
+            echo "SUPPORT_URL=https://auramovies-umber.vercel.app/#supporters"
+          } > local.properties
+      - name: Build Linux DEB
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :composeApp:packageDeb --no-daemon --stacktrace
       - uses: actions/upload-artifact@v4
         with:
           name: auramovies-desktop-linux
@@ -182,23 +209,26 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'
       - uses: gradle/actions/setup-gradle@v4
       - name: Configure Desktop local.properties
         env:
           SUPABASE_URL: ${{ secrets.AURAMOVIES_SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.AURAMOVIES_SUPABASE_ANON_KEY }}
         run: |
-          cat <<EOF > local.properties
-          AURAMOVIES_SUPABASE_URL=${SUPABASE_URL}
-          AURAMOVIES_SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}
-          AURAMOVIES_SUPABASE_FALLBACK_URL=${SUPABASE_URL}
-          TV_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login
-          DEVICE_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login
-          SUPPORTERS_API_BASE_URL=https://auramovies-umber.vercel.app/
-          SUPPORT_URL=https://auramovies-umber.vercel.app/#supporters
-          EOF
-      - run: chmod +x ./gradlew && ./gradlew :composeApp:packageDmg --no-daemon --stacktrace
+          {
+            echo "AURAMOVIES_SUPABASE_URL=${SUPABASE_URL}"
+            echo "AURAMOVIES_SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}"
+            echo "AURAMOVIES_SUPABASE_FALLBACK_URL=${SUPABASE_URL}"
+            echo "TV_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login"
+            echo "DEVICE_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login"
+            echo "SUPPORTERS_API_BASE_URL=https://auramovies-umber.vercel.app/"
+            echo "SUPPORT_URL=https://auramovies-umber.vercel.app/#supporters"
+          } > local.properties
+      - name: Build macOS DMG
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :composeApp:packageDmg --no-daemon --stacktrace
       - uses: actions/upload-artifact@v4
         with:
           name: auramovies-desktop-macos
@@ -215,22 +245,22 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
       - name: Configure local.properties
         env:
           SUPABASE_URL: ${{ secrets.AURAMOVIES_SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.AURAMOVIES_SUPABASE_ANON_KEY }}
         run: |
-          cat <<EOF > local.properties
-          AURAMOVIES_SUPABASE_URL=${SUPABASE_URL}
-          AURAMOVIES_SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}
-          AURAMOVIES_SUPABASE_FALLBACK_URL=${SUPABASE_URL}
-          TV_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login
-          DEVICE_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login
-          SUPPORTERS_API_BASE_URL=https://auramovies-umber.vercel.app/
-          SUPPORT_URL=https://auramovies-umber.vercel.app/#supporters
-          EOF
+          {
+            echo "AURAMOVIES_SUPABASE_URL=${SUPABASE_URL}"
+            echo "AURAMOVIES_SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}"
+            echo "AURAMOVIES_SUPABASE_FALLBACK_URL=${SUPABASE_URL}"
+            echo "TV_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login"
+            echo "DEVICE_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login"
+            echo "SUPPORTERS_API_BASE_URL=https://auramovies-umber.vercel.app/"
+            echo "SUPPORT_URL=https://auramovies-umber.vercel.app/#supporters"
+          } > local.properties
       - name: Build unsigned iOS app
         run: |
           chmod +x ./gradlew
