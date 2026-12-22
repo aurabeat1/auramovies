@@ -16,8 +16,8 @@ import com.auramovies.app.features.tracking.TrackingProviderRegistry
 import com.auramovies.app.features.tracking.TrackingSettingsRepository
 import com.auramovies.app.features.tracking.effectiveLibrarySourceMode
 import com.auramovies.app.features.tracking.effectiveWatchProgressSource
-import com.auramovies.app.features.watchprogress.WatchProgressSourceCoordinator
 import com.auramovies.app.features.watchprogress.WatchProgressSource
+import com.auramovies.app.features.watchprogress.WatchProgressSourceCoordinator
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
