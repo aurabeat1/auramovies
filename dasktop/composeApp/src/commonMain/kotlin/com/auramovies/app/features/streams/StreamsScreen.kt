@@ -1056,55 +1056,31 @@ private fun LazyListScope.streamSection(
                 stream.shouldOpenExternally ||
                 stream.isAddonDebridCandidate ||
                 stream.serverTarget != null
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(modifier = Modifier.weight(1f)) {
-                    StreamCard(
-                        stream = stream,
-                        enabled = isSelectable || isUnsupportedTorrentStream,
-                        appendInstantServiceToDefaultName = appendInstantServiceToDefaultName,
-                        showFileSizeBadges = showFileSizeBadges,
-                        showAddonLogo = showAddonLogo,
-                        badgePlacement = badgePlacement,
-                        onClick = {
-                            if (isSelectable) {
-                                onStreamSelected(stream, resumePositionMs, resumeProgressFraction)
-                            } else if (isUnsupportedTorrentStream) {
-                                AuramoviesToastController.show(torrentNotSupportedText)
-                            }
-                        },
-                        onLongClick = {
-                            if (canDownloadOrAct) {
-                                onStreamLongPress(stream)
-                            }
-                        },
-                        onSecondaryClick = { position ->
-                            if (canDownloadOrAct) {
-                                onStreamSecondaryClick(stream, position)
-                            }
-                        },
-                    )
-                }
-                if (canDownloadOrAct) {
-                    Spacer(modifier = Modifier.width(6.dp))
-                    IconButton(
-                        onClick = { onStreamLongPress(stream) },
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Download,
-                            contentDescription = "Download or options",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp),
-                        )
+            StreamCard(
+                stream = stream,
+                enabled = isSelectable || isUnsupportedTorrentStream,
+                appendInstantServiceToDefaultName = appendInstantServiceToDefaultName,
+                showFileSizeBadges = showFileSizeBadges,
+                showAddonLogo = showAddonLogo,
+                badgePlacement = badgePlacement,
+                onClick = {
+                    if (isSelectable) {
+                        onStreamSelected(stream, resumePositionMs, resumeProgressFraction)
+                    } else if (isUnsupportedTorrentStream) {
+                        AuramoviesToastController.show(torrentNotSupportedText)
                     }
-                }
-            }
+                },
+                onLongClick = {
+                    if (canDownloadOrAct) {
+                        onStreamLongPress(stream)
+                    }
+                },
+                onSecondaryClick = { position ->
+                    if (canDownloadOrAct) {
+                        onStreamSecondaryClick(stream, position)
+                    }
+                },
+            )
             Spacer(modifier = Modifier.height(10.dp))
         }
     }
