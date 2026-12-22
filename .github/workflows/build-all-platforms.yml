@@ -1,0 +1,254 @@
+name: Build All Platforms (Mobile, TV, Desktop, iOS)
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Choose platform(s) to build
+        required: true
+        type: choice
+        options:
+          - all
+          - android-mobile
+          - android-tv
+          - desktop-windows
+          - desktop-linux
+          - desktop-macos
+          - ios
+        default: all
+
+permissions:
+  contents: read
+
+jobs:
+  android-mobile:
+    name: Android Mobile APK
+    if: ${{ inputs.platform == 'all' || inputs.platform == 'android-mobile' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Configure local.properties
+        env:
+          SUPABASE_URL: ${{ secrets.AURAMOVIES_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.AURAMOVIES_SUPABASE_ANON_KEY }}
+        run: |
+          cat <<EOF > local.properties
+          sdk.dir=${ANDROID_HOME}
+          AURAMOVIES_SUPABASE_URL=${SUPABASE_URL}
+          AURAMOVIES_SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}
+          AURAMOVIES_SUPABASE_FALLBACK_URL=${SUPABASE_URL}
+          TV_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login
+          DEVICE_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login
+          SUPPORTERS_API_BASE_URL=https://auramovies-umber.vercel.app/
+          SUPPORT_URL=https://auramovies-umber.vercel.app/#supporters
+          EOF
+      - run: chmod +x ./gradlew && ./gradlew :androidApp:assembleFullDebug --no-daemon --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: auramovies-android-mobile-apk
+          path: androidApp/build/outputs/apk/full/debug/*.apk
+          retention-days: 14
+
+  android-tv:
+    name: Android TV APK
+    if: ${{ inputs.platform == 'all' || inputs.platform == 'android-tv' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: NuvioTV-dev
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Configure TV local.properties
+        env:
+          SUPABASE_URL: ${{ secrets.AURAMOVIES_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.AURAMOVIES_SUPABASE_ANON_KEY }}
+        run: |
+          cat <<EOF > local.properties
+          sdk.dir=${ANDROID_HOME}
+          AURAMOVIES_SUPABASE_URL=${SUPABASE_URL}
+          AURAMOVIES_SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}
+          AURAMOVIES_SUPABASE_FALLBACK_URL=${SUPABASE_URL}
+          TV_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login
+          DEVICE_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login
+          SUPPORTERS_API_BASE_URL=https://auramovies-umber.vercel.app/
+          SUPPORT_URL=https://auramovies-umber.vercel.app/#supporters
+          EOF
+      - run: chmod +x ./gradlew && ./gradlew :app:assembleFullDebug --no-daemon --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: auramovies-android-tv-apk
+          path: NuvioTV-dev/app/build/outputs/apk/full/debug/*.apk
+          retention-days: 14
+
+  desktop-windows:
+    name: Desktop Windows (.msi)
+    if: ${{ inputs.platform == 'all' || inputs.platform == 'desktop-windows' }}
+    runs-on: windows-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: dasktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Configure Desktop local.properties
+        env:
+          SUPABASE_URL: ${{ secrets.AURAMOVIES_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.AURAMOVIES_SUPABASE_ANON_KEY }}
+        shell: pwsh
+        run: |
+          @"
+          AURAMOVIES_SUPABASE_URL=$env:SUPABASE_URL
+          AURAMOVIES_SUPABASE_ANON_KEY=$env:SUPABASE_ANON_KEY
+          AURAMOVIES_SUPABASE_FALLBACK_URL=$env:SUPABASE_URL
+          TV_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login
+          DEVICE_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login
+          SUPPORTERS_API_BASE_URL=https://auramovies-umber.vercel.app/
+          SUPPORT_URL=https://auramovies-umber.vercel.app/#supporters
+          "@ | Set-Content -Path local.properties
+      - run: ./gradlew.bat :composeApp:packageMsi --no-daemon --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: auramovies-desktop-windows
+          path: dasktop/composeApp/build/compose/binaries/main/msi/*.msi
+          retention-days: 14
+
+  desktop-linux:
+    name: Desktop Linux (.deb / .AppImage)
+    if: ${{ inputs.platform == 'all' || inputs.platform == 'desktop-linux' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: dasktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Configure Desktop local.properties
+        env:
+          SUPABASE_URL: ${{ secrets.AURAMOVIES_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.AURAMOVIES_SUPABASE_ANON_KEY }}
+        run: |
+          cat <<EOF > local.properties
+          AURAMOVIES_SUPABASE_URL=${SUPABASE_URL}
+          AURAMOVIES_SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}
+          AURAMOVIES_SUPABASE_FALLBACK_URL=${SUPABASE_URL}
+          TV_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login
+          DEVICE_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login
+          SUPPORTERS_API_BASE_URL=https://auramovies-umber.vercel.app/
+          SUPPORT_URL=https://auramovies-umber.vercel.app/#supporters
+          EOF
+      - run: chmod +x ./gradlew && ./gradlew :composeApp:packageDeb --no-daemon --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: auramovies-desktop-linux
+          path: dasktop/composeApp/build/compose/binaries/main/deb/*.deb
+          retention-days: 14
+
+  desktop-macos:
+    name: Desktop macOS (.dmg)
+    if: ${{ inputs.platform == 'all' || inputs.platform == 'desktop-macos' }}
+    runs-on: macos-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: dasktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Configure Desktop local.properties
+        env:
+          SUPABASE_URL: ${{ secrets.AURAMOVIES_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.AURAMOVIES_SUPABASE_ANON_KEY }}
+        run: |
+          cat <<EOF > local.properties
+          AURAMOVIES_SUPABASE_URL=${SUPABASE_URL}
+          AURAMOVIES_SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}
+          AURAMOVIES_SUPABASE_FALLBACK_URL=${SUPABASE_URL}
+          TV_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login
+          DEVICE_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login
+          SUPPORTERS_API_BASE_URL=https://auramovies-umber.vercel.app/
+          SUPPORT_URL=https://auramovies-umber.vercel.app/#supporters
+          EOF
+      - run: chmod +x ./gradlew && ./gradlew :composeApp:packageDmg --no-daemon --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: auramovies-desktop-macos
+          path: dasktop/composeApp/build/compose/binaries/main/dmg/*.dmg
+          retention-days: 14
+
+  ios:
+    name: iOS (Unsigned IPA)
+    if: ${{ inputs.platform == 'all' || inputs.platform == 'ios' }}
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Configure local.properties
+        env:
+          SUPABASE_URL: ${{ secrets.AURAMOVIES_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.AURAMOVIES_SUPABASE_ANON_KEY }}
+        run: |
+          cat <<EOF > local.properties
+          AURAMOVIES_SUPABASE_URL=${SUPABASE_URL}
+          AURAMOVIES_SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}
+          AURAMOVIES_SUPABASE_FALLBACK_URL=${SUPABASE_URL}
+          TV_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login
+          DEVICE_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login
+          SUPPORTERS_API_BASE_URL=https://auramovies-umber.vercel.app/
+          SUPPORT_URL=https://auramovies-umber.vercel.app/#supporters
+          EOF
+      - name: Build unsigned iOS app
+        run: |
+          chmod +x ./gradlew
+          xcodebuild \
+            -project iosApp/iosApp.xcodeproj \
+            -scheme iosApp \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build/ios \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p Payload
+          APP_PATH=$(find build/ios/Build/Products -name "*.app" -maxdepth 3 | head -n 1)
+          cp -R "${APP_PATH}" Payload/
+          zip -r AuraMovies-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: auramovies-ios-unsigned-ipa
+          path: AuraMovies-unsigned.ipa
+          retention-days: 14
