@@ -1052,6 +1052,7 @@ private fun LazyListScope.streamSection(
                     !AppFeaturePolicy.p2pEnabled &&
                     !(debridEnabled && stream.isAddonDebridCandidate)
             val canDownloadOrAct = stream.playableDirectUrl != null ||
+                (AppFeaturePolicy.p2pEnabled && stream.p2pInfoHash != null) ||
                 stream.shouldOpenExternally ||
                 stream.isAddonDebridCandidate ||
                 stream.serverTarget != null
