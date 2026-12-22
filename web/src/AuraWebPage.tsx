@@ -828,25 +828,6 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
                 <track kind="subtitles" src={activeSubtitle} label="Subtitles" default />
               )}
             </video>
-            {playing?.videoUrl && (
-              <div style={{ marginTop: '0.5rem' }}>
-                <button
-                  type="button"
-                  className="am-btn am-btn-dark-ghost"
-                  style={{ minHeight: '2rem', paddingInline: '0.6rem', fontSize: '0.74rem' }}
-                  onClick={() => downloadVideo(playing.videoUrl!, playing.title)}
-                >
-                  <Download size={13} />
-                  Download
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-    </main>
-  );
-}
 
             {/* App-style Player Controls Bar */}
             <div style={{ padding: '0.75rem 1rem', display: 'flex', flexWrap: 'wrap', gap: '0.45rem', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid rgba(255,255,255,0.1)', background: '#0b0d12' }}>
@@ -921,7 +902,7 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
                     <Download size={13} />
                     Download
                   </button>
-                })
+                )}
 
                 <button type="button" className="am-btn am-btn-dark-ghost" style={{ minHeight: '2rem', paddingInline: '0.6rem' }} onClick={togglePiP} title="Picture in Picture">
                   <PictureInPicture2 size={14} />
