@@ -27,6 +27,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import auramovies.composeapp.generated.resources.Res
 import auramovies.composeapp.generated.resources.streams_failed_to_load_scraper
 import org.jetbrains.compose.resources.getString
@@ -251,7 +252,9 @@ private fun CoroutineScope.launchStreamSearchTasks(
             log.d { "Fetching streams from: $url" }
             val group = runCatchingUnlessCancelled {
                 val payload = streamFetchSemaphore.withPermit {
-                    fetchAddonResponseText(url = url, forceRefresh = forceRefresh)
+                    withTimeout(8_000L) {
+                        fetchAddonResponseText(url = url, forceRefresh = forceRefresh)
+                    }
                 }
                 StreamParser.parse(
                     payload = payload,
