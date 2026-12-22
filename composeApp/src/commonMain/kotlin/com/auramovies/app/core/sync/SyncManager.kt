@@ -14,9 +14,9 @@ import com.auramovies.app.features.plugins.PluginRepository
 import com.auramovies.app.features.profiles.ProfileRepository
 import com.auramovies.app.features.tracking.TrackingProviderRegistry
 import com.auramovies.app.features.tracking.TrackingSettingsRepository
+import com.auramovies.app.features.tracking.WatchProgressSource
 import com.auramovies.app.features.tracking.effectiveLibrarySourceMode
 import com.auramovies.app.features.tracking.effectiveWatchProgressSource
-import com.auramovies.app.features.watchprogress.WatchProgressSource
 import com.auramovies.app.features.watchprogress.WatchProgressSourceCoordinator
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
@@ -63,8 +63,8 @@ internal data class ProfileSyncOperations(
 internal data class ProfileActivitySyncOperations(
     val pullLibrary: suspend (Int) -> Unit,
     val pullWatchActivity: suspend (Int) -> Unit,
-    val pullAddons: suspend (Int) -> Unit,
-    val pullPlugins: suspend (Int) -> Unit,
+    val pullAddons: suspend (Int) -> Unit = {},
+    val pullPlugins: suspend (Int) -> Unit = {},
 )
 
 internal data class ProfileSyncResult(
@@ -560,7 +560,9 @@ object SyncManager {
                     requestedSource = settings.watchProgressSource,
                     isProviderAuthenticated = TrackingProviderRegistry::isAuthenticated,
                 ) == WatchProgressSource.AURAMOVIES_SYNC
-                if (!shouldPullLibrary && !shouldPullWatchProgress) {
+                val shouldPullAddons = true
+                val shouldPullPlugins = AppFeaturePolicy.pluginsEnabled
+                if (!shouldPullLibrary && !shouldPullWatchProgress && !shouldPullAddons) {
                     continue
                 }
 
@@ -569,8 +571,8 @@ object SyncManager {
                     reason = "periodic",
                     pullLibrary = shouldPullLibrary,
                     pullWatchActivity = shouldPullWatchProgress,
-                    pullAddons = true,
-                    pullPlugins = AppFeaturePolicy.pluginsEnabled,
+                    pullAddons = shouldPullAddons,
+                    pullPlugins = shouldPullPlugins,
                 )
             }
         }
