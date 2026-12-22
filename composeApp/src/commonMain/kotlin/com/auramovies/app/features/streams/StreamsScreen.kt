@@ -850,7 +850,9 @@ private fun LazyListScope.streamSection(
     resumePositionMs: Long?,
     resumeProgressFraction: Float?,
 ) {
-    val playableStreams = group.streams.filter { it.isSelectableForPlayback(debridEnabled) }
+    val playableStreams = group.streams
+        .filter { it.isSelectableForPlayback(debridEnabled) }
+        .sortedBy { streamQualityRank(it) }
     if (playableStreams.isEmpty()) return
 
     if (showHeader) {
@@ -925,20 +927,33 @@ internal fun streamSectionRenderKey(
 
 private val STREAM_QUALITY_FILTER_OPTIONS = listOf("All", "4K", "1080p", "720p", "480p")
 
+private fun streamSearchableText(stream: StreamItem): String = buildString {
+    append(stream.name.orEmpty()).append(' ')
+    append(stream.title.orEmpty()).append(' ')
+    append(stream.description.orEmpty()).append(' ')
+    append(stream.behaviorHints.filename.orEmpty())
+}.lowercase()
+
+private fun streamQualityRank(stream: StreamItem): Int {
+    val text = streamSearchableText(stream)
+    return when {
+        Regex("""(4k|2160|uhd)""").containsMatchIn(text) -> 0
+        Regex("""(1080|fhd|full\s*hd)""").containsMatchIn(text) -> 1
+        Regex("""(720)""").containsMatchIn(text) -> 2
+        Regex("""(480|360|\bsd\b|dvdrip|dvdscr|hdcam|\bcam\b)""").containsMatchIn(text) -> 3
+        else -> 4
+    }
+}
+
 private fun streamMatchesQualityFilter(stream: StreamItem, quality: String): Boolean {
     if (quality == "All") return true
-    val text = buildString {
-        append(stream.name.orEmpty()).append(' ')
-        append(stream.title.orEmpty()).append(' ')
-        append(stream.description.orEmpty()).append(' ')
-        append(stream.behaviorHints.filename.orEmpty())
-    }.lowercase()
+    val text = streamSearchableText(stream)
     return when (quality) {
-        "4K" -> Regex("""\b(4k|2160p|2160|uhd)\b""").containsMatchIn(text)
-        "1080p" -> Regex("""\b(1080p|1080i|1080|fhd|full\s*hd)\b""").containsMatchIn(text)
-        "720p" -> Regex("""\b(720p|720)\b""").containsMatchIn(text) ||
-            (Regex("""\bhd\b""").containsMatchIn(text) && !Regex("""\b(4k|2160|1080|fhd)\b""").containsMatchIn(text))
-        "480p" -> Regex("""\b(480p|480|360p|sd|dvdrip|dvdscr|cam|hdcam|ts)\b""").containsMatchIn(text)
+        "4K" -> Regex("""(4k|2160|uhd)""").containsMatchIn(text)
+        "1080p" -> Regex("""(1080|fhd|full\s*hd)""").containsMatchIn(text)
+        "720p" -> Regex("""(720)""").containsMatchIn(text) ||
+            (Regex("""\bhd\b""").containsMatchIn(text) && !Regex("""(4k|2160|1080|fhd)""").containsMatchIn(text))
+        "480p" -> Regex("""(480|360|\bsd\b|dvdrip|dvdscr|hdcam|\bcam\b)""").containsMatchIn(text)
         else -> true
     }
 }
