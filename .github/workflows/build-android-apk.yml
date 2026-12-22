@@ -1,0 +1,77 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: Build type (debug is fast & installable; release requires keystore secrets)
+        required: true
+        type: choice
+        options:
+          - debug
+          - release
+        default: debug
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build Android (${{ inputs.build_type }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Configure local.properties
+        env:
+          SUPABASE_URL: ${{ secrets.AURAMOVIES_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.AURAMOVIES_SUPABASE_ANON_KEY }}
+        run: |
+          cat <<EOF > local.properties
+          sdk.dir=${ANDROID_HOME}
+          AURAMOVIES_SUPABASE_URL=${SUPABASE_URL}
+          AURAMOVIES_SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}
+          AURAMOVIES_SUPABASE_FALLBACK_URL=${SUPABASE_URL}
+          TV_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login
+          DEVICE_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login
+          SUPPORTERS_API_BASE_URL=https://auramovies-umber.vercel.app/
+          SUPPORT_URL=https://auramovies-umber.vercel.app/#supporters
+          EOF
+
+      - name: Make gradlew executable
+        run: chmod +x ./gradlew
+
+      - name: Build Full Debug APK
+        if: ${{ inputs.build_type == 'debug' }}
+        run: ./gradlew :androidApp:assembleFullDebug --no-daemon --stacktrace
+
+      - name: Build Full Release APK
+        if: ${{ inputs.build_type == 'release' }}
+        run: ./gradlew :androidApp:assembleFullRelease --no-daemon --stacktrace
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: auramovies-full-${{ inputs.build_type }}-apk
+          path: androidApp/build/outputs/apk/full/${{ inputs.build_type }}/*.apk
+          if-no-files-found: error
+          retention-days: 14
