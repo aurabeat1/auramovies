@@ -802,7 +802,7 @@ internal fun StreamList(
                             stream.sourceName.orEmpty().lowercase().contains(trimmedQuery))
                 },
             )
-        }
+        }.sortedBy { pinnedRecommendedRank(it.addonName) }
     }
     val hasAnyQualityStreams = qualityFilteredGroups.any { it.streams.isNotEmpty() }
     val streamSections = remember(qualityFilteredGroups) {
@@ -1229,6 +1229,19 @@ private fun StringBuilder.appendLazyKeyPart(value: Any?) {
 // Stream Section Header
 // ---------------------------------------------------------------------------
 
+private fun pinnedRecommendedRank(addonName: String): Int {
+    val lower = addonName.trim().lowercase()
+    return when {
+        lower.contains("pengu") -> 0
+        lower.contains("torrentio") -> 1
+        lower.contains("plavio") -> 2
+        else -> 3
+    }
+}
+
+private fun isRecommendedServer(addonName: String): Boolean =
+    pinnedRecommendedRank(addonName) < 3
+
 @Composable
 private fun StreamSectionHeader(
     addonName: String,
@@ -1236,6 +1249,7 @@ private fun StreamSectionHeader(
     fetchingText: String,
     modifier: Modifier = Modifier,
 ) {
+    val recommended = isRecommendedServer(addonName)
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -1243,14 +1257,33 @@ private fun StreamSectionHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(
-            text = addonName,
-            style = MaterialTheme.typography.bodyMedium.copy(
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-            ),
-            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.9f),
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = addonName,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                ),
+                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.9f),
+            )
+            if (recommended) {
+                Text(
+                    text = "Recommended",
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
         AnimatedVisibility(visible = isLoading, enter = fadeIn(), exit = fadeOut()) {
             Text(
                 text = fetchingText,
