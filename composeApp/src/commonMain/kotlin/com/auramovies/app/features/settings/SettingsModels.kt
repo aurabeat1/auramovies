@@ -172,13 +172,13 @@ internal enum class SettingsPage(
         category = SettingsCategory.Watch,
         parentPage = Root,
     ),
-    Addons(
-        titleRes = Res.string.compose_settings_page_addons,
+    Plugins(
+        titleRes = Res.string.compose_settings_page_plugins,
         category = SettingsCategory.Watch,
         parentPage = ContentDiscovery,
     ),
-    Plugins(
-        titleRes = Res.string.compose_settings_page_plugins,
+    Addons(
+        titleRes = Res.string.compose_settings_page_addons,
         category = SettingsCategory.Watch,
         parentPage = ContentDiscovery,
     ),
