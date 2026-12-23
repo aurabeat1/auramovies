@@ -1,33 +1,43 @@
-# Auramovies → Auramovies Rebrand
+# Aura Movies
 
-This directory contains a **rebranded copy** of the Auramovies media app (Kotlin Multiplatform Compose project originally at C:\Users\amardeep\Desktop\Auramovies-cmp-rewrite).
+A multi-platform media player for Android, iOS, Desktop, and TV.
 
-## What changed
+## Overview
 
-### App-owned identifiers → `auramovies` / `Auramovies`
-- Package: `com.auramovies.app` → `com.auramovies.app`
-- All `Auramovies*` class names → `Auramovies*` (where app-owned)
-- Directories/files renamed: `com/auramovies/...` → `com/auramovies/...`
-- `AuramoviesApplication.kt`, `AuramoviesNavigator.kt`, `AuramoviesTheme.kt`, etc.
-- iOS resources and asset imagesets renamed accordingly
+Aura Movies is a Kotlin Multiplatform Compose project for streaming and local media playback. It supports:
+- **Android** (phones, tablets, TV)
+- **iOS** (iPhone, iPad, Apple TV)
+- **Desktop** (Windows, macOS, Linux)
+- **Web** (via KMP)
 
-### Binary-coupled references → kept as `auramovies`/`Auramovies` (must match unmodified AARs)
-- `com.nuvio.engine.*` classes from `lib-auramovies-engine-android-0.1.8.aar`
-- `com.nuvio.tv.libass.*` classes from `nuvio-libass-release.aar`
-- `androidx.media3.common.NuvioEngineConfig` + `nuvioMode()` method (binary baked-in)
-- C cinterop-generated symbols: `NUVIO_ENGINE_*`, `nuvio_engine_*`, `nuvio_usenet_*`
-- AAR filenames in `composeApp/libs/`
+## Build
 
-### External references → kept verbatim (unchanged)
-- `auramovies.tv` domain and `api.auramovies.tv`
-- `Auramovies` GitHub organization
-- `AuramoviesTV` / `Auramovies` product names
-- Release catalogs: `store.json`, `store-beta.json`
-- Generated baseline-profile `.txt` files (restored verbatim from reference)
+```bash
+./gradlew assembleRelease
+```
 
-## Folder structure
-- `auramovies/` — rebranded copy of the Auramovies media app
-- `auramovies/AuramoviesTV-dev/` — added as requested (independent Auramovies TV client project)
+## Architecture
 
-## Build note
-Generated baseline-profile files are restored verbatim from the reference; they regenerate on build (`./gradlew :androidApp:assembleFullDebug`). The binary AAR references remain intact so the build resolves correctly.
+The project uses Kotlin Multiplatform with:
+- **Common**: Shared business logic, models, and utilities
+- **Android**: Platform-specific UI and integration
+- **iOS**: SwiftUI wrapper with Compose integration
+- **Desktop**: JVM-based desktop application
+
+## Media Engines
+
+Aura Movies uses multiple media playback engines:
+- **ExoPlayer** for Android with custom Media3 extensions
+- **mpv** via MPVKit for styled ASS subtitles and advanced decoding
+- **Sherpa-onnx** for audio synchronization features
+
+## License
+
+This project is licensed under GPL-3.0.
+
+## Credits
+
+- Built with Jetpack Compose Multiplatform
+- Powered by MPVKit (mpv video player)
+- Sherpa-onnx for audio processing
+- Various open-source libraries

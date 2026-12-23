@@ -512,7 +512,7 @@ kotlin {
                 implementation("com.google.re2j:re2j:1.8")
                 implementation("com.google.code.gson:gson:2.11.0")
                 // libass - atlas-based subtitle rendering (from Auramovies/auramovies-libass)
-                implementation(files("libs/nuvio-libass-release.aar"))
+                implementation(files("libs/auramovies-libass-release.aar"))
                 implementation(libs.ktor.client.okhttp)
                 implementation(libs.sentry.android)
                 implementation(libs.androidx.media3.exoplayer.hls)
@@ -533,7 +533,7 @@ kotlin {
                 implementation(libs.mpv.android.lib)
                 implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("lib-*.aar"))))
                 if (androidDistribution == "full") {
-                    implementation(files("libs/quickjs-kt-android-1.0.5-nuvio.aar"))
+                    implementation(files("libs/quickjs-kt-android-1.0.5.aar"))
                     implementation(libs.ksoup)
                 }
             }
