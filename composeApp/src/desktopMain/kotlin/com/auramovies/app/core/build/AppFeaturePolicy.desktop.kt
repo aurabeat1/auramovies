@@ -2,6 +2,7 @@ package com.auramovies.app.core.build
 
 actual object AppFeaturePolicy {
     actual val pluginsEnabled: Boolean = false
+    actual val unified_plugin_system: Boolean = true
     actual val supportersContributorsPageEnabled: Boolean = true
     actual val accountDeletionEnabled: Boolean = false
     actual val personalMediaAddonCopyEnabled: Boolean = false

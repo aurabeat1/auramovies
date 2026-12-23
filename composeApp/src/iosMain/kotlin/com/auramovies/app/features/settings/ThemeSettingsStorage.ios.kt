@@ -5,6 +5,7 @@ import com.auramovies.app.core.sync.decodeSyncString
 import com.auramovies.app.core.sync.encodeSyncBoolean
 import com.auramovies.app.core.sync.encodeSyncString
 import com.auramovies.app.core.storage.ProfileScopedKey
+import com.auramovies.app.core.ui.glass.GlassSettings
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -131,7 +132,7 @@ actual object ThemeSettingsStorage {
 
     actual fun saveGlassSettings(settings: GlassSettings) {
         NSUserDefaults.standardUserDefaults.setObject(
-            settings.encode(settings.style, settings.blurPercent, settings.transparencyPercent),
+            GlassSettings.encode(settings.style, settings.blurPercent, settings.transparencyPercent),
             forKey = ProfileScopedKey.of(glassSettingsKey)
         )
     }
@@ -143,7 +144,9 @@ actual object ThemeSettingsStorage {
         loadAmoledEnabled()?.let { put(amoledEnabledKey, encodeSyncBoolean(it)) }
         loadLiquidGlassNativeTabBarEnabled()?.let { put(liquidGlassNativeTabBarEnabledKey, encodeSyncBoolean(it)) }
         loadNavBarStyle()?.let { put(navBarStyleKey, encodeSyncString(it)) }
-        loadGlassSettings()?.let { put(glassSettingsKey, encodeSyncString(it)) }
+        loadGlassSettings().let {
+            put(glassSettingsKey, encodeSyncString(GlassSettings.encode(it.style, it.blurPercent, it.transparencyPercent)))
+        }
     }
 
     actual fun replaceFromSyncPayload(payload: JsonObject) {
@@ -157,7 +160,7 @@ actual object ThemeSettingsStorage {
         payload.decodeSyncBoolean(amoledEnabledKey)?.let(::saveAmoledEnabled)
         payload.decodeSyncBoolean(liquidGlassNativeTabBarEnabledKey)?.let(::saveLiquidGlassNativeTabBarEnabled)
         payload.decodeSyncString(navBarStyleKey)?.let(::saveNavBarStyle)
-        payload.decodeSyncString(glassSettingsKey)?.let(::saveGlassSettings)
+        payload.decodeSyncString(glassSettingsKey)?.let { saveGlassSettings(GlassSettings.decode(it)) }
         applySelectedAppLanguage(loadSelectedAppLanguage() ?: AppLanguage.DEVICE.code)
     }
 }

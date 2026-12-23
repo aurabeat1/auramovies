@@ -11,6 +11,7 @@ import com.auramovies.app.features.addons.AddonRepository
 import com.auramovies.app.features.addons.AddonManifest
 import com.auramovies.app.features.profiles.ProfileRepository
 import com.auramovies.app.features.plugins.PluginRepository
+import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.rpc
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,8 +26,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
@@ -170,7 +173,7 @@ object UnifiedPluginManager {
         runCatching {
             val params = buildJsonObject { put("p_profile_id", profileId) }
             val result = SupabaseProvider.client.postgrest.rpc("sync_pull_plugin_records", params)
-            val element = result.body
+            val element = runCatching { result.decodeAs<JsonElement>() }.getOrNull()
             val list = when (element) {
                 is JsonArray -> json.decodeFromString<List<ServerPluginRecord>>(element.toString())
                 else -> listOf()
@@ -319,7 +322,7 @@ object UnifiedPluginManager {
                 put("p_code", code.trim())
                 deviceHint?.let { put("p_device_hint", it) }
             }
-            SupabaseProvider.client.postgrest.rpc("verify_access_code", params).body
+            SupabaseProvider.client.postgrest.rpc("verify_access_code", params).decodeAs<JsonElement>()
         }
         result.fold(
             onSuccess = { element ->
@@ -347,9 +350,9 @@ object UnifiedPluginManager {
     suspend fun refreshAccessGrant() {
         if (AuthRepository.state.value !is AuthState.Authenticated) return
         runCatching {
-            val body = SupabaseProvider.client.postgrest.rpc("has_access_grant").body
+            val body = SupabaseProvider.client.postgrest.rpc("has_access_grant").decodeAs<JsonElement>()
             val granted = when (val v = body) {
-                is JsonPrimitive -> v.jsonPrimitive.booleanOrNull ?: false
+                is JsonPrimitive -> v.booleanOrNull ?: false
                 else -> false
             }
 
