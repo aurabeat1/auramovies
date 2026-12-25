@@ -37,7 +37,9 @@ import com.auramovies.app.features.usenet.BUILT_IN_USENET_GROUP_NAME
 import com.auramovies.app.features.usenet.UsenetRepository
 import com.auramovies.app.isIos
 import com.auramovies.app.features.player.AudioLanguageOption
+import com.auramovies.app.features.player.AvailableLanguageOptions
 import com.auramovies.app.features.player.PlayerSettingsRepository
+import com.auramovies.app.features.player.languageLabelForCode
 import com.auramovies.app.features.player.SOURCE_FALLBACK_MAX_SOURCES_RANGE
 import com.auramovies.app.features.player.SOURCE_STARTUP_TIMEOUT_SECONDS_RANGE
 import com.auramovies.app.features.player.SOURCE_STARTUP_TIMEOUT_SECONDS_STEP
@@ -114,6 +116,19 @@ internal fun PlaybackStreamSettings(
                     isTablet = isTablet,
                     onClick = { showAutoPlayModeDialog = true },
                 )
+                SettingsGroupDivider(isTablet = isTablet)
+                val audioLangLabel = when (settings.preferredAudioLanguage) {
+                    AudioLanguageOption.DEFAULT -> stringResource(Res.string.settings_playback_option_default)
+                    AudioLanguageOption.DEVICE -> stringResource(Res.string.settings_playback_option_device_language)
+                    AudioLanguageOption.ORIGINAL -> stringResource(Res.string.settings_playback_option_original)
+                    else -> languageLabelForCode(settings.preferredAudioLanguage)
+                }
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.settings_playback_preferred_audio_language),
+                    description = audioLangLabel,
+                    isTablet = isTablet,
+                    onClick = { showAutoPlayAudioLanguageDialog = true },
+                )
                 if (settings.streamAutoPlayMode == StreamAutoPlayMode.REGEX_MATCH) {
                     SettingsGroupDivider(isTablet = isTablet)
                     val notSetLabel = stringResource(Res.string.settings_playback_not_set)
@@ -131,19 +146,6 @@ internal fun PlaybackStreamSettings(
                         description = stringResource(settings.smartAutoPlayPreferredQuality.labelRes),
                         isTablet = isTablet,
                         onClick = { showSmartQualityDialog = true },
-                    )
-                    SettingsGroupDivider(isTablet = isTablet)
-                    val audioLangLabel = when (settings.preferredAudioLanguage) {
-                        AudioLanguageOption.DEFAULT -> stringResource(Res.string.settings_playback_option_default)
-                        AudioLanguageOption.DEVICE -> stringResource(Res.string.settings_playback_option_device_language)
-                        AudioLanguageOption.ORIGINAL -> stringResource(Res.string.settings_playback_option_original)
-                        else -> languageLabelForCode(settings.preferredAudioLanguage)
-                    }
-                    SettingsNavigationRow(
-                        title = stringResource(Res.string.settings_playback_preferred_audio_language),
-                        description = audioLangLabel,
-                        isTablet = isTablet,
-                        onClick = { showAutoPlayAudioLanguageDialog = true },
                     )
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsSwitchRow(
