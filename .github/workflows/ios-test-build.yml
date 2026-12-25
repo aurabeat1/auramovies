@@ -26,11 +26,13 @@ jobs:
     timeout-minutes: ${{ inputs.configuration == 'Release' && 75 || 30 }}
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
-      GRADLE_OPTS: -Dfile.encoding=UTF-8
+      GRADLE_OPTS: -Xmx2048M -Dfile.encoding=UTF-8
       IOS_CONFIGURATION: ${{ inputs.configuration }}
-      KOTLIN_DAEMON_JVMARGS: -Xmx2048M
-      AURAMOVIES_GRADLE_JVMARGS: -Xmx4608M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=768M
+      KOTLIN_DAEMON_JVMARGS: -Xmx1536M
+      AURAMOVIES_GRADLE_JVMARGS: -Xmx3072M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=768M
       AURAMOVIES_KOTLIN_NATIVE_JVMARGS: -Xmx4608M
+      AURAMOVIES_GRADLE_NO_DAEMON: 'true'
+      IOS_CLONED_SOURCE_PACKAGES_DIR: ${{ github.workspace }}/.swiftpm-source-packages
       RELEASE_PROPERTIES_BASE64: ${{ secrets.AURAMOVIES_LOCAL_PROPERTIES_BASE64 }}
 
     steps:
@@ -53,6 +55,25 @@ jobs:
           key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
           restore-keys: |
             konan-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Cache iOS prebuilt dependencies
+        uses: actions/cache@v5
+        with:
+          path: |
+            MPVKit
+            ../auramovies-engine
+            ../auramovies-usenet-engine
+          key: ios-deps-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/prepare-ios-dependencies.sh') }}
+          restore-keys: |
+            ios-deps-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Cache SwiftPM source packages
+        uses: actions/cache@v5
+        with:
+          path: .swiftpm-source-packages
+          key: swiftpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('iosApp/iosApp.xcodeproj/project.pbxproj', 'iosApp/iosApp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          restore-keys: |
+            swiftpm-${{ runner.os }}-${{ runner.arch }}-
 
       - name: Verify Apple toolchain
         run: |

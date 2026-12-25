@@ -16,6 +16,14 @@ on:
           - desktop-macos
           - ios
         default: all
+      ios_configuration:
+        description: iOS build configuration (Debug is much faster for unsigned test IPAs)
+        required: false
+        type: choice
+        options:
+          - Debug
+          - Release
+        default: Debug
 
 permissions:
   contents: read
@@ -380,16 +388,18 @@ jobs:
           retention-days: 14
 
   ios:
-    name: iOS (Unsigned IPA)
+    name: iOS (Unsigned ${{ inputs.ios_configuration || 'Debug' }} IPA)
     if: ${{ inputs.platform == 'all' || inputs.platform == 'ios' }}
     runs-on: macos-latest
-    timeout-minutes: 45
+    timeout-minutes: ${{ inputs.ios_configuration == 'Release' && 75 || 35 }}
     env:
-      GRADLE_OPTS: -Xmx3072M -Dfile.encoding=UTF-8
-      IOS_CONFIGURATION: Release
-      KOTLIN_DAEMON_JVMARGS: -Xmx3072M
-      AURAMOVIES_GRADLE_JVMARGS: -Xmx8192M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1024M
-      AURAMOVIES_KOTLIN_NATIVE_JVMARGS: -Xmx8192M
+      GRADLE_OPTS: -Xmx2048M -Dfile.encoding=UTF-8
+      IOS_CONFIGURATION: ${{ inputs.ios_configuration || 'Debug' }}
+      KOTLIN_DAEMON_JVMARGS: -Xmx1536M
+      AURAMOVIES_GRADLE_JVMARGS: -Xmx3072M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=768M
+      AURAMOVIES_KOTLIN_NATIVE_JVMARGS: -Xmx4608M
+      AURAMOVIES_GRADLE_NO_DAEMON: 'true'
+      IOS_CLONED_SOURCE_PACKAGES_DIR: ${{ github.workspace }}/.swiftpm-source-packages
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-java@v5
@@ -397,6 +407,30 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v6
+      - name: Cache Kotlin Native toolchain
+        uses: actions/cache@v5
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: |
+            konan-${{ runner.os }}-${{ runner.arch }}-
+      - name: Cache iOS prebuilt dependencies
+        uses: actions/cache@v5
+        with:
+          path: |
+            MPVKit
+            ../auramovies-engine
+            ../auramovies-usenet-engine
+          key: ios-deps-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/prepare-ios-dependencies.sh') }}
+          restore-keys: |
+            ios-deps-${{ runner.os }}-${{ runner.arch }}-
+      - name: Cache SwiftPM source packages
+        uses: actions/cache@v5
+        with:
+          path: .swiftpm-source-packages
+          key: swiftpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('iosApp/iosApp.xcodeproj/project.pbxproj', 'iosApp/iosApp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          restore-keys: |
+            swiftpm-${{ runner.os }}-${{ runner.arch }}-
       - name: Configure local.properties
         env:
           SUPABASE_URL: ${{ secrets.AURAMOVIES_SUPABASE_URL }}

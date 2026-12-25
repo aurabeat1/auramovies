@@ -36,10 +36,26 @@ build_environment=(
     SWIFTPM_MODULECACHE_OVERRIDE="${swiftpm_module_cache}"
 )
 if [[ -n "${AURAMOVIES_GRADLE_JVMARGS:-}" ]]; then
-    build_environment+=("ORG_GRADLE_PROJECT_org.gradle.jvmargs=${AURAMOVIES_GRADLE_JVMARGS}")
+    build_environment+=("AURAMOVIES_GRADLE_JVMARGS=${AURAMOVIES_GRADLE_JVMARGS}")
+fi
+if [[ -n "${KOTLIN_DAEMON_JVMARGS:-}" ]]; then
+    build_environment+=("AURAMOVIES_KOTLIN_DAEMON_JVMARGS=${KOTLIN_DAEMON_JVMARGS}")
 fi
 if [[ -n "${AURAMOVIES_KOTLIN_NATIVE_JVMARGS:-}" ]]; then
-    build_environment+=("ORG_GRADLE_PROJECT_kotlin.native.jvmArgs=${AURAMOVIES_KOTLIN_NATIVE_JVMARGS}")
+    build_environment+=("AURAMOVIES_KOTLIN_NATIVE_JVMARGS=${AURAMOVIES_KOTLIN_NATIVE_JVMARGS}")
+fi
+if [[ -n "${AURAMOVIES_GRADLE_NO_DAEMON:-}" ]]; then
+    build_environment+=("AURAMOVIES_GRADLE_NO_DAEMON=${AURAMOVIES_GRADLE_NO_DAEMON}")
+fi
+xcode_extra_settings=(
+    COMPILER_INDEX_STORE_ENABLE=NO
+    DEBUG_INFORMATION_FORMAT=dwarf
+)
+if [[ "${IOS_SKIP_SWIFT_DSYM:-true}" == "true" ]]; then
+    xcode_extra_settings+=(GCC_GENERATE_DEBUGGING_SYMBOLS=NO)
+fi
+if [[ -n "${IOS_CLONED_SOURCE_PACKAGES_DIR:-}" ]]; then
+    xcode_extra_settings+=(-clonedSourcePackagesDirPath "${IOS_CLONED_SOURCE_PACKAGES_DIR}")
 fi
 "${build_environment[@]}" \
     xcodebuild \
@@ -52,6 +68,7 @@ fi
     CODE_SIGNING_ALLOWED=NO \
     CODE_SIGNING_REQUIRED=NO \
     CODE_SIGN_IDENTITY= \
+    "${xcode_extra_settings[@]}" \
     build
 
 app_path="${derived_data}/Build/Products/${configuration}-iphoneos/Auramovies.app"
