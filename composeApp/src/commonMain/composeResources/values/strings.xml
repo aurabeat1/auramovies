@@ -1291,8 +1291,8 @@
     <string name="settings_playback_smart_diagnose_now">Test Wi-Fi Speed Now</string>
     <string name="settings_playback_smart_diagnosing">Diagnosing network speed...</string>
     <string name="settings_playback_smart_diagnose_idle">Tap to measure Wi-Fi speed and recommended quality.</string>
-    <string name="settings_playback_smart_diagnose_result">%1$s Mbps · %2$d ms · Best: %3$s</string>
-    <string name="settings_playback_smart_diagnose_result_estimated">Est. %1$s Mbps · %2$d ms · Best: %3$s</string>
+    <string name="settings_playback_smart_diagnose_result">%1$s Mbps · %2$d ms · Max Quality: %3$s</string>
+    <string name="settings_playback_smart_diagnose_result_estimated">Est. %1$s Mbps · %2$d ms · Max Quality: %3$s</string>
     <string name="settings_playback_stream_timeout">Stream Selection Timeout</string>
     <string name="settings_playback_stream_timeout_description">Wait time for addons before selecting.</string>
     <string name="settings_playback_fallback_next_source">Fallback to next matching source on failure</string>

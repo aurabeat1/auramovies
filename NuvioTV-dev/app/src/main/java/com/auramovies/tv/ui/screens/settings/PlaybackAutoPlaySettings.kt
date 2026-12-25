@@ -118,7 +118,7 @@ internal fun PlaybackStreamSelectionSection(
             tvIsDiagnosing -> stringResource(R.string.autoplay_smart_diagnosing)
             tvSpeedResult != null -> {
                 val r = tvSpeedResult!!
-                "${if (r.isLatencyOnlyFallback) "Est. " else ""}${r.downloadMbps} Mbps · ${r.latencyMs} ms · ${r.recommendedQuality.label}"
+                "${if (r.isLatencyOnlyFallback) "Est. " else ""}${r.downloadMbps} Mbps · ${r.latencyMs} ms · Max Quality: ${r.recommendedQuality.label}"
             }
             else -> stringResource(R.string.autoplay_smart_diagnose_idle)
         }
