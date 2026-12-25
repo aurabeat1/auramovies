@@ -176,6 +176,7 @@ object SmartStreamSpeedDiagnoser {
         preferredQuality: StreamQualityTarget,
         speedDiagnosisEnabled: Boolean,
         probeServersEnabled: Boolean,
+        preferredAudioLanguage: String = "hi",
     ): SmartStreamSelectionResult {
         if (candidates.isEmpty()) {
             return SmartStreamSelectionResult(
@@ -202,6 +203,7 @@ object SmartStreamSpeedDiagnoser {
             candidates = candidates,
             targetQuality = effectiveQuality,
             probesByUrl = emptyMap(),
+            preferredAudioLanguage = preferredAudioLanguage,
         )
 
         if (!probeServersEnabled) {
@@ -233,6 +235,7 @@ object SmartStreamSpeedDiagnoser {
             candidates = candidates,
             targetQuality = effectiveQuality,
             probesByUrl = probes,
+            preferredAudioLanguage = preferredAudioLanguage,
         )
 
         return SmartStreamSelectionResult(
@@ -309,10 +312,35 @@ object SmartStreamSpeedDiagnoser {
         )
     }
 
+    internal fun matchesPreferredAudio(stream: StreamItem, preferredAudioLanguage: String): Boolean {
+        val code = preferredAudioLanguage.trim().lowercase()
+        if (code.isEmpty() || code == "default" || code == "device" || code == "original") return false
+        val text = "${stream.name.orEmpty()} ${stream.title.orEmpty()} ${stream.description.orEmpty()} ${stream.behaviorHints.filename.orEmpty()}"
+        val regex = when (code) {
+            "hi" -> Regex("""\b(hindi|hin|dual[\s._-]?audio|multi[\s._-]?audio)\b""", RegexOption.IGNORE_CASE)
+            "en" -> Regex("""\b(english|eng)\b""", RegexOption.IGNORE_CASE)
+            "ta" -> Regex("""\b(tamil|tam)\b""", RegexOption.IGNORE_CASE)
+            "te" -> Regex("""\b(telugu|tel)\b""", RegexOption.IGNORE_CASE)
+            "ml" -> Regex("""\b(malayalam|mal)\b""", RegexOption.IGNORE_CASE)
+            "kn" -> Regex("""\b(kannada|kan)\b""", RegexOption.IGNORE_CASE)
+            "pa" -> Regex("""\b(punjabi|pun)\b""", RegexOption.IGNORE_CASE)
+            "bn" -> Regex("""\b(bengali|ben|bangla)\b""", RegexOption.IGNORE_CASE)
+            "mr" -> Regex("""\b(marathi|mar)\b""", RegexOption.IGNORE_CASE)
+            "es" -> Regex("""\b(spanish|spa|latino|castellano)\b""", RegexOption.IGNORE_CASE)
+            "fr" -> Regex("""\b(french|fra|fre|vff|truefrench)\b""", RegexOption.IGNORE_CASE)
+            "de" -> Regex("""\b(german|ger|deu)\b""", RegexOption.IGNORE_CASE)
+            "ja" -> Regex("""\b(japanese|jpn)\b""", RegexOption.IGNORE_CASE)
+            "ko" -> Regex("""\b(korean|kor)\b""", RegexOption.IGNORE_CASE)
+            else -> Regex("""\b${Regex.escape(code)}\b""", RegexOption.IGNORE_CASE)
+        }
+        return regex.containsMatchIn(text)
+    }
+
     internal fun rankCandidates(
         candidates: List<StreamItem>,
         targetQuality: StreamQualityTarget,
         probesByUrl: Map<String, ServerProbeResult>,
+        preferredAudioLanguage: String = "hi",
     ): List<StreamItem> {
         val targetRank = targetQuality.resolutionRank.takeIf { it > 0 } ?: StreamQualityTarget.FHD_1080P.resolutionRank
         return candidates
@@ -336,6 +364,9 @@ object SmartStreamSpeedDiagnoser {
 
                 // Penalize CAM / TS / screener releases.
                 if (isLowQualityRelease(stream)) score -= 300.0
+
+                // Boost streams matching preferred audio language (default Hindi).
+                if (matchesPreferredAudio(stream, preferredAudioLanguage)) score += 110.0
 
                 // Apply real server latency probe results.
                 val url = stream.playableDirectUrl

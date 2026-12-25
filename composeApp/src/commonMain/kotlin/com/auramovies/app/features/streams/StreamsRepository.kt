@@ -338,6 +338,7 @@ object StreamsRepository {
                             preferredQuality = playerSettings.smartAutoPlayPreferredQuality,
                             speedDiagnosisEnabled = playerSettings.smartAutoPlaySpeedDiagnosisEnabled,
                             probeServersEnabled = playerSettings.smartAutoPlayProbeServersEnabled,
+                            preferredAudioLanguage = playerSettings.preferredAudioLanguage,
                         )
                         val ranked = smartResult.rankedStreams.ifEmpty { candidates }
                         val best = ranked.first()
