@@ -385,11 +385,11 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 45
     env:
-      GRADLE_OPTS: -Dfile.encoding=UTF-8
+      GRADLE_OPTS: -Xmx3072M -Dfile.encoding=UTF-8
       IOS_CONFIGURATION: Release
-      KOTLIN_DAEMON_JVMARGS: -Xmx2048M
-      AURAMOVIES_GRADLE_JVMARGS: -Xmx4608M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=768M
-      AURAMOVIES_KOTLIN_NATIVE_JVMARGS: -Xmx4608M
+      KOTLIN_DAEMON_JVMARGS: -Xmx3072M
+      AURAMOVIES_GRADLE_JVMARGS: -Xmx8192M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1024M
+      AURAMOVIES_KOTLIN_NATIVE_JVMARGS: -Xmx8192M
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-java@v5
