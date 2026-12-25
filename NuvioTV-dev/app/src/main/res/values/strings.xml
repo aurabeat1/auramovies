@@ -1047,6 +1047,10 @@
     <string name="autoplay_mode_manual">Manual (choose stream)</string>
     <string name="autoplay_mode_first">Auto-play first source</string>
     <string name="autoplay_mode_regex">Auto-play regex match</string>
+    <string name="autoplay_mode_smart">Smart auto-play (fastest &amp; best)</string>
+    <string name="autoplay_smart_diagnose_now">Test Wi-Fi Speed Now</string>
+    <string name="autoplay_smart_diagnosing">Diagnosing network speed...</string>
+    <string name="autoplay_smart_diagnose_idle">Press OK to measure Wi-Fi speed and recommended quality.</string>
     <string name="autoplay_stream_selection">Auto Stream Selection</string>
     <string name="autoplay_post_play_recommendations">Post-play Recommendations</string>
     <string name="autoplay_post_play_recommendations_sub">Show recommendations near the end of movies and series.</string>
@@ -1085,6 +1089,7 @@
     <string name="autoplay_mode_manual_desc">Always show source list and let me choose.</string>
     <string name="autoplay_mode_first_desc">Play the first available source automatically.</string>
     <string name="autoplay_mode_regex_desc">Play first source whose text matches your regex pattern.</string>
+    <string name="autoplay_mode_smart_desc">Diagnose Wi-Fi speed, pick the best quality, and play the fastest server automatically.</string>
     <string name="autoplay_scope_all_desc">Auto-play can use both installed addons and enabled plugins.</string>
     <string name="autoplay_scope_addons_desc">Auto-play only considers streams coming from your installed addons.</string>
     <string name="autoplay_scope_plugins_desc">Auto-play only considers streams coming from enabled plugins.</string>

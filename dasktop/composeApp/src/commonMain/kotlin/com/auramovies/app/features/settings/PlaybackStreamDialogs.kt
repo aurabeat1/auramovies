@@ -35,6 +35,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.auramovies.app.features.streams.StreamAutoPlayMode
 import com.auramovies.app.features.streams.StreamAutoPlaySource
+import com.auramovies.app.features.streams.StreamQualityTarget
 import auramovies.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -60,6 +61,11 @@ internal fun StreamAutoPlayModeDialog(
             StreamAutoPlayMode.REGEX_MATCH,
             Res.string.settings_playback_stream_selection_mode_regex,
             Res.string.settings_playback_stream_selection_mode_regex_description,
+        ),
+        Triple(
+            StreamAutoPlayMode.SMART_BEST_SERVER,
+            Res.string.settings_playback_stream_selection_mode_smart,
+            Res.string.settings_playback_stream_selection_mode_smart_description,
         ),
     )
 
@@ -367,6 +373,68 @@ internal fun StreamAutoPlayRegexDialog(
                     onSave(value)
                 },
                 style = DialogButtonStyle.Primary,
+            )
+        }
+    }
+}
+
+@Composable
+@OptIn(ExperimentalMaterial3Api::class)
+internal fun SmartAutoPlayQualityDialog(
+    selectedQuality: StreamQualityTarget,
+    onQualitySelected: (StreamQualityTarget) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val options = listOf(
+        Triple(
+            StreamQualityTarget.AUTO,
+            Res.string.settings_playback_smart_quality_auto,
+            Res.string.settings_playback_smart_quality_auto_description,
+        ),
+        Triple(
+            StreamQualityTarget.UHD_4K,
+            Res.string.settings_playback_smart_quality_4k,
+            Res.string.settings_playback_smart_quality_4k_description,
+        ),
+        Triple(
+            StreamQualityTarget.FHD_1080P,
+            Res.string.settings_playback_smart_quality_1080p,
+            Res.string.settings_playback_smart_quality_1080p_description,
+        ),
+        Triple(
+            StreamQualityTarget.HD_720P,
+            Res.string.settings_playback_smart_quality_720p,
+            Res.string.settings_playback_smart_quality_720p_description,
+        ),
+        Triple(
+            StreamQualityTarget.SD_480P,
+            Res.string.settings_playback_smart_quality_480p,
+            Res.string.settings_playback_smart_quality_480p_description,
+        ),
+    )
+
+    DialogSurface(
+        onDismissRequest = onDismiss,
+        title = stringResource(Res.string.settings_playback_smart_quality_title),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            options.forEach { (quality, titleRes, descriptionRes) ->
+                DialogOption(
+                    text = stringResource(titleRes),
+                    description = stringResource(descriptionRes),
+                    selected = quality == selectedQuality,
+                    onClick = { onQualitySelected(quality) },
+                )
+            }
+        }
+
+        DialogButtons {
+            DialogButton(
+                text = stringResource(Res.string.action_done),
+                onClick = onDismiss,
             )
         }
     }

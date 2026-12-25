@@ -163,6 +163,12 @@ object StreamAutoPlaySelector {
         return when (mode) {
             StreamAutoPlayMode.MANUAL -> null
             StreamAutoPlayMode.FIRST_STREAM -> candidateStreams.firstOrNull { isPlayable(it) }
+            StreamAutoPlayMode.SMART_BEST_SERVER -> {
+                val playable = candidateStreams.filter { isPlayable(it) }
+                val target = TvSmartStreamSpeedDiagnoser.lastSpeedResult.value?.recommendedQuality
+                    ?: TvStreamQualityTarget.FHD_1080P
+                TvSmartStreamSpeedDiagnoser.rankCandidates(playable, target, emptyMap()).firstOrNull()
+            }
             StreamAutoPlayMode.REGEX_MATCH -> {
                 val pattern = regexPattern.trim()
 

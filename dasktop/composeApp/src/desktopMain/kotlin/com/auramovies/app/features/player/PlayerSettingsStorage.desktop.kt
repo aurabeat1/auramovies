@@ -93,6 +93,9 @@ internal actual object PlayerSettingsStorage {
     private const val streamAutoPlaySelectedPluginsKey = "stream_auto_play_selected_plugins"
     private const val streamAutoPlayRegexKey = "stream_auto_play_regex"
     private const val streamAutoPlayTimeoutSecondsKey = "stream_auto_play_timeout_seconds"
+    private const val smartAutoPlayPreferredQualityKey = "smart_auto_play_preferred_quality"
+    private const val smartAutoPlaySpeedDiagnosisEnabledKey = "smart_auto_play_speed_diagnosis_enabled"
+    private const val smartAutoPlayProbeServersEnabledKey = "smart_auto_play_probe_servers_enabled"
     private const val streamAutoPlayFallbackOnFailureKey = "stream_auto_play_fallback_on_failure"
     private const val streamAutoPlayFallbackMaxSourcesKey = "stream_auto_play_fallback_max_sources"
     private const val streamAutoPlayFallbackStartupTimeoutSecondsKey = "stream_auto_play_fallback_startup_timeout_seconds"
@@ -187,6 +190,9 @@ internal actual object PlayerSettingsStorage {
         streamAutoPlaySelectedPluginsKey,
         streamAutoPlayRegexKey,
         streamAutoPlayTimeoutSecondsKey,
+        smartAutoPlayPreferredQualityKey,
+        smartAutoPlaySpeedDiagnosisEnabledKey,
+        smartAutoPlayProbeServersEnabledKey,
         streamAutoPlayFallbackOnFailureKey,
         streamAutoPlayFallbackMaxSourcesKey,
         streamAutoPlayFallbackStartupTimeoutSecondsKey,
@@ -393,6 +399,12 @@ internal actual object PlayerSettingsStorage {
     actual fun saveStreamAutoPlayRegex(regex: String) = saveString(streamAutoPlayRegexKey, regex)
     actual fun loadStreamAutoPlayTimeoutSeconds(): Int? = loadInt(streamAutoPlayTimeoutSecondsKey)
     actual fun saveStreamAutoPlayTimeoutSeconds(seconds: Int) = saveInt(streamAutoPlayTimeoutSecondsKey, seconds)
+    actual fun loadSmartAutoPlayPreferredQuality(): String? = loadString(smartAutoPlayPreferredQualityKey)
+    actual fun saveSmartAutoPlayPreferredQuality(quality: String) = saveString(smartAutoPlayPreferredQualityKey, quality)
+    actual fun loadSmartAutoPlaySpeedDiagnosisEnabled(): Boolean? = loadBoolean(smartAutoPlaySpeedDiagnosisEnabledKey)
+    actual fun saveSmartAutoPlaySpeedDiagnosisEnabled(enabled: Boolean) = saveBoolean(smartAutoPlaySpeedDiagnosisEnabledKey, enabled)
+    actual fun loadSmartAutoPlayProbeServersEnabled(): Boolean? = loadBoolean(smartAutoPlayProbeServersEnabledKey)
+    actual fun saveSmartAutoPlayProbeServersEnabled(enabled: Boolean) = saveBoolean(smartAutoPlayProbeServersEnabledKey, enabled)
     actual fun loadStreamAutoPlayFallbackOnFailure(): Boolean? = loadBoolean(streamAutoPlayFallbackOnFailureKey)
     actual fun saveStreamAutoPlayFallbackOnFailure(enabled: Boolean) = saveBoolean(streamAutoPlayFallbackOnFailureKey, enabled)
     actual fun loadStreamAutoPlayFallbackMaxSources(): Int? = loadInt(streamAutoPlayFallbackMaxSourcesKey)
@@ -541,6 +553,9 @@ internal actual object PlayerSettingsStorage {
         loadStreamAutoPlaySelectedPlugins()?.let { put(streamAutoPlaySelectedPluginsKey, encodeSyncStringSet(it)) }
         loadStreamAutoPlayRegex()?.let { put(streamAutoPlayRegexKey, encodeSyncString(it)) }
         loadStreamAutoPlayTimeoutSeconds()?.let { put(streamAutoPlayTimeoutSecondsKey, encodeSyncInt(it)) }
+        loadSmartAutoPlayPreferredQuality()?.let { put(smartAutoPlayPreferredQualityKey, encodeSyncString(it)) }
+        loadSmartAutoPlaySpeedDiagnosisEnabled()?.let { put(smartAutoPlaySpeedDiagnosisEnabledKey, encodeSyncBoolean(it)) }
+        loadSmartAutoPlayProbeServersEnabled()?.let { put(smartAutoPlayProbeServersEnabledKey, encodeSyncBoolean(it)) }
         loadStreamAutoPlayFallbackOnFailure()?.let { put(streamAutoPlayFallbackOnFailureKey, encodeSyncBoolean(it)) }
         loadStreamAutoPlayFallbackMaxSources()?.let { put(streamAutoPlayFallbackMaxSourcesKey, encodeSyncInt(it)) }
         loadStreamAutoPlayFallbackStartupTimeoutSeconds()?.let { put(streamAutoPlayFallbackStartupTimeoutSecondsKey, encodeSyncInt(it)) }
@@ -642,6 +657,9 @@ internal actual object PlayerSettingsStorage {
         payload.decodeSyncStringSet(streamAutoPlaySelectedPluginsKey)?.let(::saveStreamAutoPlaySelectedPlugins)
         payload.decodeSyncString(streamAutoPlayRegexKey)?.let(::saveStreamAutoPlayRegex)
         payload.decodeSyncInt(streamAutoPlayTimeoutSecondsKey)?.let(::saveStreamAutoPlayTimeoutSeconds)
+        payload.decodeSyncString(smartAutoPlayPreferredQualityKey)?.let(::saveSmartAutoPlayPreferredQuality)
+        payload.decodeSyncBoolean(smartAutoPlaySpeedDiagnosisEnabledKey)?.let(::saveSmartAutoPlaySpeedDiagnosisEnabled)
+        payload.decodeSyncBoolean(smartAutoPlayProbeServersEnabledKey)?.let(::saveSmartAutoPlayProbeServersEnabled)
         payload.decodeSyncBoolean(streamAutoPlayFallbackOnFailureKey)?.let(::saveStreamAutoPlayFallbackOnFailure)
         payload.decodeSyncInt(streamAutoPlayFallbackMaxSourcesKey)?.let(::saveStreamAutoPlayFallbackMaxSources)
         payload.decodeSyncInt(streamAutoPlayFallbackStartupTimeoutSecondsKey)?.let(::saveStreamAutoPlayFallbackStartupTimeoutSeconds)

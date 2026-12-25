@@ -6,6 +6,7 @@ import com.auramovies.app.features.player.skip.AutoSkipSegmentType
 import com.auramovies.app.features.player.skip.NextEpisodeThresholdMode
 import com.auramovies.app.features.streams.StreamAutoPlayMode
 import com.auramovies.app.features.streams.StreamAutoPlaySource
+import com.auramovies.app.features.streams.StreamQualityTarget
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -48,7 +49,7 @@ data class PlayerSettingsUiState(
     val externalPlayerSendSkipSegments: Boolean = false,
     val externalPlayerId: String? = ExternalPlayerPlatform.defaultPlayerId(),
     val externalPlayerApp: ExternalPlayerApp? = null,
-    val preferredAudioLanguage: String = AudioLanguageOption.DEVICE,
+    val preferredAudioLanguage: String = "hi",
     val secondaryPreferredAudioLanguage: String? = null,
     val preferredSubtitleLanguage: String = SubtitleLanguageOption.NONE,
     val secondaryPreferredSubtitleLanguage: String? = null,
@@ -94,6 +95,9 @@ data class PlayerSettingsUiState(
     val streamAutoPlaySelectedPlugins: Set<String> = emptySet(),
     val streamAutoPlayRegex: String = "",
     val streamAutoPlayTimeoutSeconds: Int = 3,
+    val smartAutoPlayPreferredQuality: StreamQualityTarget = StreamQualityTarget.AUTO,
+    val smartAutoPlaySpeedDiagnosisEnabled: Boolean = true,
+    val smartAutoPlayProbeServersEnabled: Boolean = true,
     val skipIntroEnabled: Boolean = true,
     val autoSkipSegmentTypes: Set<AutoSkipSegmentType> = emptySet(),
     val animeSkipEnabled: Boolean = false,
@@ -173,7 +177,7 @@ object PlayerSettingsRepository {
     private var externalPlayerApp: ExternalPlayerApp? = null
     private var externalPlayerSendSkipSegments = false
     private var externalPlayerId: String? = ExternalPlayerPlatform.defaultPlayerId()
-    private var preferredAudioLanguage = AudioLanguageOption.DEVICE
+    private var preferredAudioLanguage = "hi"
     private var secondaryPreferredAudioLanguage: String? = null
     private var preferredSubtitleLanguage = SubtitleLanguageOption.NONE
     private var secondaryPreferredSubtitleLanguage: String? = null
@@ -219,6 +223,9 @@ object PlayerSettingsRepository {
     private var streamAutoPlaySelectedPlugins: Set<String> = emptySet()
     private var streamAutoPlayRegex = ""
     private var streamAutoPlayTimeoutSeconds = 3
+    private var smartAutoPlayPreferredQuality = StreamQualityTarget.AUTO
+    private var smartAutoPlaySpeedDiagnosisEnabled = true
+    private var smartAutoPlayProbeServersEnabled = true
     private var skipIntroEnabled = true
     private var autoSkipSegmentTypes: Set<AutoSkipSegmentType> = emptySet()
     private var animeSkipEnabled = false
@@ -282,7 +289,7 @@ object PlayerSettingsRepository {
         externalPlayerApp = null
         externalPlayerSendSkipSegments = false
         externalPlayerId = ExternalPlayerPlatform.defaultPlayerId()
-        preferredAudioLanguage = AudioLanguageOption.DEVICE
+        preferredAudioLanguage = "hi"
         secondaryPreferredAudioLanguage = null
         preferredSubtitleLanguage = SubtitleLanguageOption.NONE
         secondaryPreferredSubtitleLanguage = null
@@ -329,6 +336,9 @@ object PlayerSettingsRepository {
         streamAutoPlaySelectedPlugins = emptySet()
         streamAutoPlayRegex = ""
         streamAutoPlayTimeoutSeconds = 3
+        smartAutoPlayPreferredQuality = StreamQualityTarget.AUTO
+        smartAutoPlaySpeedDiagnosisEnabled = true
+        smartAutoPlayProbeServersEnabled = true
         skipIntroEnabled = true
         autoSkipSegmentTypes = emptySet()
         animeSkipEnabled = false
@@ -404,7 +414,7 @@ object PlayerSettingsRepository {
         }
         preferredAudioLanguage =
             normalizeLanguageCode(PlayerSettingsStorage.loadPreferredAudioLanguage())
-                ?: AudioLanguageOption.DEVICE
+                ?: "hi"
         secondaryPreferredAudioLanguage =
             normalizeLanguageCode(PlayerSettingsStorage.loadSecondaryPreferredAudioLanguage())
         preferredSubtitleLanguage =
@@ -521,6 +531,11 @@ object PlayerSettingsRepository {
             streamAutoPlayTimeoutSeconds = snapToAllowedTimeout(streamAutoPlayTimeoutSeconds)
             PlayerSettingsStorage.saveStreamAutoPlayTimeoutSeconds(streamAutoPlayTimeoutSeconds)
         }
+        smartAutoPlayPreferredQuality = PlayerSettingsStorage.loadSmartAutoPlayPreferredQuality()
+            ?.let { runCatching { StreamQualityTarget.valueOf(it) }.getOrNull() }
+            ?: StreamQualityTarget.AUTO
+        smartAutoPlaySpeedDiagnosisEnabled = PlayerSettingsStorage.loadSmartAutoPlaySpeedDiagnosisEnabled() ?: true
+        smartAutoPlayProbeServersEnabled = PlayerSettingsStorage.loadSmartAutoPlayProbeServersEnabled() ?: true
         skipIntroEnabled = PlayerSettingsStorage.loadSkipIntroEnabled() ?: true
         autoSkipSegmentTypes = PlayerSettingsStorage.loadAutoSkipSegmentTypes()
             ?.mapNotNull(AutoSkipSegmentType::fromStoredValue)?.toSet() ?: buildSet {
@@ -1159,6 +1174,30 @@ object PlayerSettingsRepository {
         PlayerSettingsStorage.saveStreamAutoPlayTimeoutSeconds(seconds)
     }
 
+    fun setSmartAutoPlayPreferredQuality(quality: StreamQualityTarget) {
+        ensureLoaded()
+        if (smartAutoPlayPreferredQuality == quality) return
+        smartAutoPlayPreferredQuality = quality
+        publish()
+        PlayerSettingsStorage.saveSmartAutoPlayPreferredQuality(quality.name)
+    }
+
+    fun setSmartAutoPlaySpeedDiagnosisEnabled(enabled: Boolean) {
+        ensureLoaded()
+        if (smartAutoPlaySpeedDiagnosisEnabled == enabled) return
+        smartAutoPlaySpeedDiagnosisEnabled = enabled
+        publish()
+        PlayerSettingsStorage.saveSmartAutoPlaySpeedDiagnosisEnabled(enabled)
+    }
+
+    fun setSmartAutoPlayProbeServersEnabled(enabled: Boolean) {
+        ensureLoaded()
+        if (smartAutoPlayProbeServersEnabled == enabled) return
+        smartAutoPlayProbeServersEnabled = enabled
+        publish()
+        PlayerSettingsStorage.saveSmartAutoPlayProbeServersEnabled(enabled)
+    }
+
     fun setSkipIntroEnabled(enabled: Boolean) {
         ensureLoaded()
         if (skipIntroEnabled == enabled) return
@@ -1569,6 +1608,9 @@ object PlayerSettingsRepository {
             streamAutoPlaySelectedPlugins = streamAutoPlaySelectedPlugins,
             streamAutoPlayRegex = streamAutoPlayRegex,
             streamAutoPlayTimeoutSeconds = streamAutoPlayTimeoutSeconds,
+            smartAutoPlayPreferredQuality = smartAutoPlayPreferredQuality,
+            smartAutoPlaySpeedDiagnosisEnabled = smartAutoPlaySpeedDiagnosisEnabled,
+            smartAutoPlayProbeServersEnabled = smartAutoPlayProbeServersEnabled,
             skipIntroEnabled = skipIntroEnabled,
             autoSkipSegmentTypes = autoSkipSegmentTypes,
             animeSkipEnabled = animeSkipEnabled,

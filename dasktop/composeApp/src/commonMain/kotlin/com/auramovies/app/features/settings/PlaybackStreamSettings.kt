@@ -22,7 +22,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -35,15 +37,20 @@ import com.auramovies.app.isDesktop
 import com.auramovies.app.features.usenet.BUILT_IN_USENET_GROUP_NAME
 import com.auramovies.app.features.usenet.UsenetRepository
 import com.auramovies.app.isIos
+import com.auramovies.app.features.player.AudioLanguageOption
+import com.auramovies.app.features.player.AvailableLanguageOptions
 import com.auramovies.app.features.player.PlayerSettingsRepository
+import com.auramovies.app.features.player.languageLabelForCode
 import com.auramovies.app.features.player.SOURCE_FALLBACK_MAX_SOURCES_RANGE
 import com.auramovies.app.features.player.SOURCE_STARTUP_TIMEOUT_SECONDS_RANGE
 import com.auramovies.app.features.player.SOURCE_STARTUP_TIMEOUT_SECONDS_STEP
 import com.auramovies.app.features.player.STREAM_AUTO_PLAY_TIMEOUT_VALUES
 import com.auramovies.app.features.plugins.PluginsUiState
 import com.auramovies.app.features.plugins.PluginRepository
+import com.auramovies.app.features.streams.SmartStreamSpeedDiagnoser
 import com.auramovies.app.features.streams.StreamAutoPlayMode
 import com.auramovies.app.features.streams.StreamAutoPlaySource
+import com.auramovies.app.features.streams.StreamQualityTarget
 import auramovies.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -60,6 +67,11 @@ internal fun PlaybackStreamSettings(
     var showAutoPlayAddonSelectionDialog by remember { mutableStateOf(false) }
     var showAutoPlayPluginSelectionDialog by remember { mutableStateOf(false) }
     var showAutoPlayRegexDialog by remember { mutableStateOf(false) }
+    var showSmartQualityDialog by remember { mutableStateOf(false) }
+    var showAutoPlayAudioLanguageDialog by remember { mutableStateOf(false) }
+    val speedResult by SmartStreamSpeedDiagnoser.lastSpeedResult.collectAsStateWithLifecycle()
+    val isDiagnosingSpeed by SmartStreamSpeedDiagnoser.isDiagnosing.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
     val pluginsEnabled = AppFeaturePolicy.pluginsEnabled
     val addonUiState by AddonRepository.uiState.collectAsStateWithLifecycle()
     val pluginUiState = if (pluginsEnabled) {
@@ -105,6 +117,19 @@ internal fun PlaybackStreamSettings(
                     isTablet = isTablet,
                     onClick = { showAutoPlayModeDialog = true },
                 )
+                SettingsGroupDivider(isTablet = isTablet)
+                val audioLangLabel = when (settings.preferredAudioLanguage) {
+                    AudioLanguageOption.DEFAULT -> stringResource(Res.string.settings_playback_option_default)
+                    AudioLanguageOption.DEVICE -> stringResource(Res.string.settings_playback_option_device_language)
+                    AudioLanguageOption.ORIGINAL -> stringResource(Res.string.settings_playback_option_original)
+                    else -> languageLabelForCode(settings.preferredAudioLanguage)
+                }
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.settings_playback_preferred_audio_language),
+                    description = audioLangLabel,
+                    isTablet = isTablet,
+                    onClick = { showAutoPlayAudioLanguageDialog = true },
+                )
                 if (settings.streamAutoPlayMode == StreamAutoPlayMode.REGEX_MATCH) {
                     SettingsGroupDivider(isTablet = isTablet)
                     val notSetLabel = stringResource(Res.string.settings_playback_not_set)
@@ -113,6 +138,61 @@ internal fun PlaybackStreamSettings(
                         description = settings.streamAutoPlayRegex.ifBlank { notSetLabel },
                         isTablet = isTablet,
                         onClick = { showAutoPlayRegexDialog = true },
+                    )
+                }
+                if (settings.streamAutoPlayMode == StreamAutoPlayMode.SMART_BEST_SERVER) {
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsNavigationRow(
+                        title = stringResource(Res.string.settings_playback_smart_quality_title),
+                        description = stringResource(settings.smartAutoPlayPreferredQuality.labelRes),
+                        isTablet = isTablet,
+                        onClick = { showSmartQualityDialog = true },
+                    )
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.settings_playback_smart_speed_diagnosis),
+                        description = stringResource(Res.string.settings_playback_smart_speed_diagnosis_description),
+                        checked = settings.smartAutoPlaySpeedDiagnosisEnabled,
+                        isTablet = isTablet,
+                        onCheckedChange = PlayerSettingsRepository::setSmartAutoPlaySpeedDiagnosisEnabled,
+                    )
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.settings_playback_smart_probe_servers),
+                        description = stringResource(Res.string.settings_playback_smart_probe_servers_description),
+                        checked = settings.smartAutoPlayProbeServersEnabled,
+                        isTablet = isTablet,
+                        onCheckedChange = PlayerSettingsRepository::setSmartAutoPlayProbeServersEnabled,
+                    )
+                    SettingsGroupDivider(isTablet = isTablet)
+                    val diagnosisSummary = when {
+                        isDiagnosingSpeed -> stringResource(Res.string.settings_playback_smart_diagnosing)
+                        speedResult != null -> {
+                            val result = speedResult!!
+                            val bestLabel = stringResource(result.recommendedQuality.shortLabelRes)
+                            stringResource(
+                                if (result.isLatencyOnlyFallback) {
+                                    Res.string.settings_playback_smart_diagnose_result_estimated
+                                } else {
+                                    Res.string.settings_playback_smart_diagnose_result
+                                },
+                                result.downloadMbps.toString(),
+                                result.latencyMs,
+                                bestLabel,
+                            )
+                        }
+                        else -> stringResource(Res.string.settings_playback_smart_diagnose_idle)
+                    }
+                    SettingsNavigationRow(
+                        title = stringResource(Res.string.settings_playback_smart_diagnose_now),
+                        description = diagnosisSummary,
+                        enabled = !isDiagnosingSpeed,
+                        isTablet = isTablet,
+                        onClick = {
+                            scope.launch {
+                                SmartStreamSpeedDiagnoser.diagnoseNetworkSpeed(forceRefresh = true)
+                            }
+                        },
                     )
                 }
                 if (settings.streamAutoPlayMode != StreamAutoPlayMode.MANUAL) {
@@ -355,6 +435,37 @@ internal fun PlaybackStreamSettings(
             onDismiss = { showAutoPlayRegexDialog = false },
         )
     }
+
+    if (showSmartQualityDialog) {
+        SmartAutoPlayQualityDialog(
+            selectedQuality = settings.smartAutoPlayPreferredQuality,
+            onQualitySelected = {
+                PlayerSettingsRepository.setSmartAutoPlayPreferredQuality(it)
+                showSmartQualityDialog = false
+            },
+            onDismiss = { showSmartQualityDialog = false },
+        )
+    }
+
+    if (showAutoPlayAudioLanguageDialog) {
+        val originalHint = stringResource(Res.string.settings_playback_option_original_hint)
+        LanguageSelectionDialog(
+            title = stringResource(Res.string.settings_playback_preferred_audio_language),
+            options = listOf(
+                LanguageSelectionOption(AudioLanguageOption.DEFAULT, stringResource(Res.string.settings_playback_option_default)),
+                LanguageSelectionOption(AudioLanguageOption.DEVICE, stringResource(Res.string.settings_playback_option_device_language)),
+                LanguageSelectionOption(AudioLanguageOption.ORIGINAL, stringResource(Res.string.settings_playback_option_original), description = originalHint),
+            ) + AvailableLanguageOptions.map { option ->
+                LanguageSelectionOption(option.code, stringResource(option.labelRes))
+            },
+            selectedValue = settings.preferredAudioLanguage,
+            onSelect = { value ->
+                PlayerSettingsRepository.setPreferredAudioLanguage(value ?: "hi")
+                showAutoPlayAudioLanguageDialog = false
+            },
+            onDismiss = { showAutoPlayAudioLanguageDialog = false },
+        )
+    }
 }
 
 @Composable
@@ -418,4 +529,23 @@ internal val StreamAutoPlayMode.labelRes: StringResource
         StreamAutoPlayMode.MANUAL -> Res.string.settings_playback_stream_selection_mode_manual
         StreamAutoPlayMode.FIRST_STREAM -> Res.string.settings_playback_stream_selection_mode_first_stream
         StreamAutoPlayMode.REGEX_MATCH -> Res.string.settings_playback_stream_selection_mode_regex
+        StreamAutoPlayMode.SMART_BEST_SERVER -> Res.string.settings_playback_stream_selection_mode_smart
+    }
+
+internal val StreamQualityTarget.labelRes: StringResource
+    get() = when (this) {
+        StreamQualityTarget.AUTO -> Res.string.settings_playback_smart_quality_auto
+        StreamQualityTarget.UHD_4K -> Res.string.settings_playback_smart_quality_4k
+        StreamQualityTarget.FHD_1080P -> Res.string.settings_playback_smart_quality_1080p
+        StreamQualityTarget.HD_720P -> Res.string.settings_playback_smart_quality_720p
+        StreamQualityTarget.SD_480P -> Res.string.settings_playback_smart_quality_480p
+    }
+
+internal val StreamQualityTarget.shortLabelRes: StringResource
+    get() = when (this) {
+        StreamQualityTarget.AUTO -> Res.string.settings_playback_smart_quality_auto
+        StreamQualityTarget.UHD_4K -> Res.string.settings_playback_smart_quality_4k
+        StreamQualityTarget.FHD_1080P -> Res.string.settings_playback_smart_quality_1080p
+        StreamQualityTarget.HD_720P -> Res.string.settings_playback_smart_quality_720p
+        StreamQualityTarget.SD_480P -> Res.string.settings_playback_smart_quality_480p
     }

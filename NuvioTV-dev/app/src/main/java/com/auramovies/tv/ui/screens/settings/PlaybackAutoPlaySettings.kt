@@ -27,10 +27,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
+import com.auramovies.tv.core.player.TvSmartStreamSpeedDiagnoser
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -94,9 +98,39 @@ internal fun PlaybackStreamSelectionSection(
             StreamAutoPlayMode.MANUAL -> stringResource(R.string.autoplay_mode_manual)
             StreamAutoPlayMode.FIRST_STREAM -> stringResource(R.string.autoplay_mode_first)
             StreamAutoPlayMode.REGEX_MATCH -> stringResource(R.string.autoplay_mode_regex)
+            StreamAutoPlayMode.SMART_BEST_SERVER -> stringResource(R.string.autoplay_mode_smart)
         },
         onClick = { onOpenDialog(PlaybackDialog.STREAM_AUTO_PLAY_MODE) }
     )
+
+    SettingsActionRow(
+        title = stringResource(R.string.audio_preferred_lang),
+        subtitle = null,
+        value = audioLanguageLabel(settings.preferredAudioLanguage),
+        onClick = { onOpenDialog(PlaybackDialog.AUDIO_LANGUAGE) }
+    )
+
+    if (settings.streamAutoPlayMode == StreamAutoPlayMode.SMART_BEST_SERVER) {
+        val tvScope = rememberCoroutineScope()
+        val tvSpeedResult by TvSmartStreamSpeedDiagnoser.lastSpeedResult.collectAsState()
+        val tvIsDiagnosing by TvSmartStreamSpeedDiagnoser.isDiagnosing.collectAsState()
+        val tvSpeedSummary = when {
+            tvIsDiagnosing -> stringResource(R.string.autoplay_smart_diagnosing)
+            tvSpeedResult != null -> {
+                val r = tvSpeedResult!!
+                "${if (r.isLatencyOnlyFallback) "Est. " else ""}${r.downloadMbps} Mbps · ${r.latencyMs} ms · ${r.recommendedQuality.label}"
+            }
+            else -> stringResource(R.string.autoplay_smart_diagnose_idle)
+        }
+        SettingsActionRow(
+            title = stringResource(R.string.autoplay_smart_diagnose_now),
+            subtitle = tvSpeedSummary,
+            enabled = !tvIsDiagnosing,
+            onClick = {
+                tvScope.launch { TvSmartStreamSpeedDiagnoser.diagnoseNetworkSpeed(forceRefresh = true) }
+            }
+        )
+    }
 
     if (settings.streamAutoPlayMode == StreamAutoPlayMode.REGEX_MATCH) {
         SettingsActionRow(
@@ -493,7 +527,8 @@ private fun StreamAutoPlayModeDialog(
     val options = listOf(
         SettingsPickerOption(StreamAutoPlayMode.MANUAL, stringResource(R.string.autoplay_mode_manual), stringResource(R.string.autoplay_mode_manual_desc)),
         SettingsPickerOption(StreamAutoPlayMode.FIRST_STREAM, stringResource(R.string.autoplay_mode_first), stringResource(R.string.autoplay_mode_first_desc)),
-        SettingsPickerOption(StreamAutoPlayMode.REGEX_MATCH, stringResource(R.string.autoplay_mode_regex), stringResource(R.string.autoplay_mode_regex_desc))
+        SettingsPickerOption(StreamAutoPlayMode.REGEX_MATCH, stringResource(R.string.autoplay_mode_regex), stringResource(R.string.autoplay_mode_regex_desc)),
+        SettingsPickerOption(StreamAutoPlayMode.SMART_BEST_SERVER, stringResource(R.string.autoplay_mode_smart), stringResource(R.string.autoplay_mode_smart_desc))
     )
 
     SettingsSingleChoiceDialog(
