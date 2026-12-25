@@ -318,20 +318,49 @@ object StreamsRepository {
             fun settleAutoPlay(evaluation: StreamAutoPlayEvaluation) {
                 if (autoSelectTriggered) return
                 autoSelectTriggered = true
-                _uiState.update { current ->
-                    if (evaluation.stream == null) {
+                if (evaluation.stream == null) {
+                    _uiState.update { current ->
                         current.copy(
                             autoPlayStream = null,
                             autoPlayCandidates = emptyList(),
                             isDirectAutoPlayFlow = false,
                             showDirectAutoPlayOverlay = false,
                         )
-                    } else {
-                        current.copy(
-                            autoPlayStream = evaluation.stream,
-                            autoPlayCandidates = evaluation.readyStreams,
-                        )
                     }
+                    return
+                }
+
+                if (autoPlayMode == StreamAutoPlayMode.SMART_BEST_SERVER) {
+                    val candidates = evaluation.readyStreams.ifEmpty { listOfNotNull(evaluation.stream) }
+                    scope.launch {
+                        val smartResult = SmartStreamSpeedDiagnoser.selectBestAndFastestStream(
+                            candidates = candidates,
+                            preferredQuality = playerSettings.smartAutoPlayPreferredQuality,
+                            speedDiagnosisEnabled = playerSettings.smartAutoPlaySpeedDiagnosisEnabled,
+                            probeServersEnabled = playerSettings.smartAutoPlayProbeServersEnabled,
+                        )
+                        val ranked = smartResult.rankedStreams.ifEmpty { candidates }
+                        val best = ranked.first()
+                        log.d {
+                            "Smart auto-play picked '${best.streamLabel}' (quality=${smartResult.effectiveQuality}, " +
+                                "speed=${smartResult.diagnosedSpeed?.downloadMbps} Mbps, probed=${smartResult.probedServerCount})"
+                        }
+                        _uiState.update { current ->
+                            if (current.requestToken != requestToken) return@update current
+                            current.copy(
+                                autoPlayStream = best,
+                                autoPlayCandidates = ranked,
+                            )
+                        }
+                    }
+                    return
+                }
+
+                _uiState.update { current ->
+                    current.copy(
+                        autoPlayStream = evaluation.stream,
+                        autoPlayCandidates = evaluation.readyStreams,
+                    )
                 }
             }
 

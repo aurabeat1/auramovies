@@ -90,6 +90,9 @@ actual object PlayerSettingsStorage {
     private const val streamAutoPlaySelectedPluginsKey = "stream_auto_play_selected_plugins"
     private const val streamAutoPlayRegexKey = "stream_auto_play_regex"
     private const val streamAutoPlayTimeoutSecondsKey = "stream_auto_play_timeout_seconds"
+    private const val smartAutoPlayPreferredQualityKey = "smart_auto_play_preferred_quality"
+    private const val smartAutoPlaySpeedDiagnosisEnabledKey = "smart_auto_play_speed_diagnosis_enabled"
+    private const val smartAutoPlayProbeServersEnabledKey = "smart_auto_play_probe_servers_enabled"
     private const val skipIntroEnabledKey = "skip_intro_enabled"
     private const val autoSkipMovieCreditsKey = "auto_skip_movie_credits"
     private const val autoSkipSegmentTypesKey = "auto_skip_segment_types"
@@ -944,6 +947,25 @@ actual object PlayerSettingsStorage {
         NSUserDefaults.standardUserDefaults.setObject(mode, forKey = ProfileScopedKey.of(streamAutoPlayModeKey))
     }
 
+    actual fun loadSmartAutoPlayPreferredQuality(): String? =
+        NSUserDefaults.standardUserDefaults.stringForKey(ProfileScopedKey.of(smartAutoPlayPreferredQualityKey))
+
+    actual fun saveSmartAutoPlayPreferredQuality(quality: String) {
+        NSUserDefaults.standardUserDefaults.setObject(quality, forKey = ProfileScopedKey.of(smartAutoPlayPreferredQualityKey))
+    }
+
+    actual fun loadSmartAutoPlaySpeedDiagnosisEnabled(): Boolean? =
+        loadBoolean(smartAutoPlaySpeedDiagnosisEnabledKey)
+
+    actual fun saveSmartAutoPlaySpeedDiagnosisEnabled(enabled: Boolean) =
+        saveBoolean(smartAutoPlaySpeedDiagnosisEnabledKey, enabled)
+
+    actual fun loadSmartAutoPlayProbeServersEnabled(): Boolean? =
+        loadBoolean(smartAutoPlayProbeServersEnabledKey)
+
+    actual fun saveSmartAutoPlayProbeServersEnabled(enabled: Boolean) =
+        saveBoolean(smartAutoPlayProbeServersEnabledKey, enabled)
+
     actual fun loadStreamAutoPlaySource(): String? {
         val defaults = NSUserDefaults.standardUserDefaults
         val key = ProfileScopedKey.of(streamAutoPlaySourceKey)
@@ -1403,6 +1425,9 @@ actual object PlayerSettingsStorage {
         loadStreamAutoPlaySelectedPlugins()?.let { put(streamAutoPlaySelectedPluginsKey, encodeSyncStringSet(it)) }
         loadStreamAutoPlayRegex()?.let { put(streamAutoPlayRegexKey, encodeSyncString(it)) }
         loadStreamAutoPlayTimeoutSeconds()?.let { put(streamAutoPlayTimeoutSecondsKey, encodeSyncInt(it)) }
+        loadSmartAutoPlayPreferredQuality()?.let { put(smartAutoPlayPreferredQualityKey, encodeSyncString(it)) }
+        loadSmartAutoPlaySpeedDiagnosisEnabled()?.let { put(smartAutoPlaySpeedDiagnosisEnabledKey, encodeSyncBoolean(it)) }
+        loadSmartAutoPlayProbeServersEnabled()?.let { put(smartAutoPlayProbeServersEnabledKey, encodeSyncBoolean(it)) }
         loadSkipIntroEnabled()?.let { put(skipIntroEnabledKey, encodeSyncBoolean(it)) }
         loadAutoSkipMovieCredits()?.let { put(autoSkipMovieCreditsKey, encodeSyncBoolean(it)) }
         loadAutoSkipSegmentTypes()?.let { put(autoSkipSegmentTypesKey, encodeSyncStringSet(it)) }
@@ -1503,6 +1528,9 @@ actual object PlayerSettingsStorage {
         payload.decodeSyncStringSet(streamAutoPlaySelectedPluginsKey)?.let(::saveStreamAutoPlaySelectedPlugins)
         payload.decodeSyncString(streamAutoPlayRegexKey)?.let(::saveStreamAutoPlayRegex)
         payload.decodeSyncInt(streamAutoPlayTimeoutSecondsKey)?.let(::saveStreamAutoPlayTimeoutSeconds)
+        payload.decodeSyncString(smartAutoPlayPreferredQualityKey)?.let(::saveSmartAutoPlayPreferredQuality)
+        payload.decodeSyncBoolean(smartAutoPlaySpeedDiagnosisEnabledKey)?.let(::saveSmartAutoPlaySpeedDiagnosisEnabled)
+        payload.decodeSyncBoolean(smartAutoPlayProbeServersEnabledKey)?.let(::saveSmartAutoPlayProbeServersEnabled)
         payload.decodeSyncBoolean(skipIntroEnabledKey)?.let(::saveSkipIntroEnabled)
         payload.decodeSyncBoolean(autoSkipMovieCreditsKey)?.let(::saveAutoSkipMovieCredits)
         payload.decodeSyncStringSet(autoSkipSegmentTypesKey)?.let(::saveAutoSkipSegmentTypes)

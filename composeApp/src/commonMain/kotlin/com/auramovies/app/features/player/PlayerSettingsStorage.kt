@@ -149,6 +149,12 @@ internal expect object PlayerSettingsStorage {
     fun saveStreamAutoPlayRegex(regex: String)
     fun loadStreamAutoPlayTimeoutSeconds(): Int?
     fun saveStreamAutoPlayTimeoutSeconds(seconds: Int)
+    fun loadSmartAutoPlayPreferredQuality(): String?
+    fun saveSmartAutoPlayPreferredQuality(quality: String)
+    fun loadSmartAutoPlaySpeedDiagnosisEnabled(): Boolean?
+    fun saveSmartAutoPlaySpeedDiagnosisEnabled(enabled: Boolean)
+    fun loadSmartAutoPlayProbeServersEnabled(): Boolean?
+    fun saveSmartAutoPlayProbeServersEnabled(enabled: Boolean)
     fun loadSkipIntroEnabled(): Boolean?
     fun loadAutoSkipMovieCredits(): Boolean?
     fun loadAutoSkipSegmentTypes(): Set<String>?
