@@ -24,6 +24,14 @@ on:
           - Debug
           - Release
         default: Debug
+      tv_build_type:
+        description: Android TV build type (release is R8-optimized and much smoother on TV)
+        required: false
+        type: choice
+        options:
+          - release
+          - debug
+        default: release
 
 permissions:
   contents: read
@@ -128,11 +136,18 @@ jobs:
           } >> "${GITHUB_ENV}"
       - name: Fetch Usenet prebuilts
         run: python3 native/usenet/scripts/fetch_prebuilts.py || true
-      - name: Build TV Full Debug APK
+      - name: Build TV Full APK (${{ inputs.tv_build_type || 'release' }})
+        env:
+          TV_BUILD_TYPE: ${{ inputs.tv_build_type || 'release' }}
         run: |
           chmod +x ./gradlew
+          if [ "$TV_BUILD_TYPE" = "debug" ]; then
+            TASK=":app:assembleFullDebug"
+          else
+            TASK=":app:assembleFullRelease"
+          fi
           set +e
-          ./gradlew :app:assembleFullDebug \
+          ./gradlew "$TASK" \
             -Dorg.gradle.jvmargs="-Xmx6144m -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8" \
             -Dkotlin.daemon.jvmargs="-Xmx2048m" \
             --max-workers=2 --no-daemon --no-configuration-cache --console=plain 2>&1 | tee build.log
@@ -147,7 +162,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: auramovies-android-tv-apk
-          path: NuvioTV-dev/app/build/outputs/apk/full/debug/*.apk
+          path: NuvioTV-dev/app/build/outputs/apk/full/${{ inputs.tv_build_type || 'release' }}/*.apk
           retention-days: 14
 
   desktop-windows:

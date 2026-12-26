@@ -47,8 +47,8 @@ jobs:
             echo "AURAMOVIES_SUPABASE_URL=${SUPABASE_URL}"
             echo "AURAMOVIES_SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}"
             echo "AURAMOVIES_SUPABASE_FALLBACK_URL=${SUPABASE_URL}"
-            echo "TV_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login"
-            echo "DEVICE_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login"
+            echo "TV_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/tv-login"
+            echo "DEVICE_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/link"
             echo "SUPPORTERS_API_BASE_URL=https://auramovies-umber.vercel.app/"
             echo "SUPPORT_URL=https://auramovies-umber.vercel.app/#supporters"
           } > local.properties
