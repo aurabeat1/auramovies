@@ -50,8 +50,8 @@ jobs:
             echo "AURAMOVIES_SUPABASE_URL=${SUPABASE_URL}"
             echo "AURAMOVIES_SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}"
             echo "AURAMOVIES_SUPABASE_FALLBACK_URL=${SUPABASE_URL}"
-            echo "TV_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login"
-            echo "DEVICE_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login"
+            echo "TV_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/tv-login"
+            echo "DEVICE_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/link"
             echo "SUPPORTERS_API_BASE_URL=https://auramovies-umber.vercel.app/"
             echo "SUPPORT_URL=https://auramovies-umber.vercel.app/#supporters"
           } > local.properties
@@ -103,8 +103,8 @@ jobs:
             echo "AURAMOVIES_SUPABASE_URL=${SUPABASE_URL}"
             echo "AURAMOVIES_SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}"
             echo "AURAMOVIES_SUPABASE_FALLBACK_URL=${SUPABASE_URL}"
-            echo "TV_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login"
-            echo "DEVICE_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login"
+            echo "TV_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/tv-login"
+            echo "DEVICE_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/link"
             echo "SUPPORTERS_API_BASE_URL=https://auramovies-umber.vercel.app/"
             echo "SUPPORT_URL=https://auramovies-umber.vercel.app/#supporters"
           } > local.properties
@@ -192,8 +192,8 @@ jobs:
             "AURAMOVIES_SUPABASE_URL=$env:SUPABASE_URL",
             "AURAMOVIES_SUPABASE_ANON_KEY=$env:SUPABASE_ANON_KEY",
             "AURAMOVIES_SUPABASE_FALLBACK_URL=$env:SUPABASE_URL",
-            "TV_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login",
-            "DEVICE_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login",
+            "TV_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/tv-login",
+            "DEVICE_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/link",
             "SUPPORTERS_API_BASE_URL=https://auramovies-umber.vercel.app/",
             "SUPPORT_URL=https://auramovies-umber.vercel.app/#supporters"
           ) | Set-Content -Path local.properties
@@ -290,8 +290,8 @@ jobs:
             echo "AURAMOVIES_SUPABASE_URL=${SUPABASE_URL}"
             echo "AURAMOVIES_SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}"
             echo "AURAMOVIES_SUPABASE_FALLBACK_URL=${SUPABASE_URL}"
-            echo "TV_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login"
-            echo "DEVICE_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login"
+            echo "TV_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/tv-login"
+            echo "DEVICE_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/link"
             echo "SUPPORTERS_API_BASE_URL=https://auramovies-umber.vercel.app/"
             echo "SUPPORT_URL=https://auramovies-umber.vercel.app/#supporters"
           } > local.properties
@@ -342,8 +342,8 @@ jobs:
             echo "AURAMOVIES_SUPABASE_URL=${SUPABASE_URL}"
             echo "AURAMOVIES_SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}"
             echo "AURAMOVIES_SUPABASE_FALLBACK_URL=${SUPABASE_URL}"
-            echo "TV_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login"
-            echo "DEVICE_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login"
+            echo "TV_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/tv-login"
+            echo "DEVICE_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/link"
             echo "SUPPORTERS_API_BASE_URL=https://auramovies-umber.vercel.app/"
             echo "SUPPORT_URL=https://auramovies-umber.vercel.app/#supporters"
           } > local.properties
@@ -440,8 +440,8 @@ jobs:
             echo "AURAMOVIES_SUPABASE_URL=${SUPABASE_URL}"
             echo "AURAMOVIES_SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}"
             echo "AURAMOVIES_SUPABASE_FALLBACK_URL=${SUPABASE_URL}"
-            echo "TV_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login"
-            echo "DEVICE_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/account/login"
+            echo "TV_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/tv-login"
+            echo "DEVICE_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/link"
             echo "SUPPORTERS_API_BASE_URL=https://auramovies-umber.vercel.app/"
             echo "SUPPORT_URL=https://auramovies-umber.vercel.app/#supporters"
           } > local.properties
