@@ -581,7 +581,16 @@ final class MPVPlayerViewController: UIViewController {
         checkError(mpv_set_option_string(mpv, "keep-open", "yes"))
         checkError(mpv_set_option_string(mpv, "target-colorspace-hint", "yes"))
         checkError(mpv_set_option_string(mpv, "tone-mapping", "auto"))
-        checkError(mpv_set_option_string(mpv, "hdr-compute-peak", "yes"))
+        checkError(mpv_set_option_string(mpv, "hdr-compute-peak", "no"))
+        // Fast-start caching so movies begin playing after ~1s buffered instead of waiting for a large probe/cache.
+        checkError(mpv_set_option_string(mpv, "cache", "yes"))
+        checkError(mpv_set_option_string(mpv, "cache-pause", "yes"))
+        checkError(mpv_set_option_string(mpv, "cache-pause-initial", "yes"))
+        checkError(mpv_set_option_string(mpv, "cache-pause-wait", "1"))
+        checkError(mpv_set_option_string(mpv, "demuxer-readahead-secs", "20"))
+        checkError(mpv_set_option_string(mpv, "demuxer-max-bytes", "64MiB"))
+        checkError(mpv_set_option_string(mpv, "demuxer-max-back-bytes", "16MiB"))
+        checkError(mpv_set_option_string(mpv, "network-timeout", "15"))
 
         checkError(mpv_initialize(mpv))
         applyAudioLanguagePreferences(preferredAudioLanguages)

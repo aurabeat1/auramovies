@@ -16,7 +16,8 @@ internal object AuramoviesExoPlayerPerformanceHelper {
     private const val MIN_BUFFER_MB = 25
     private const val MIN_BUFFER_MS = 15_000
     private const val MAX_BUFFER_MS = 45_000
-    private const val BUFFER_FOR_PLAYBACK_MS = 3_000
+    private const val BUFFER_FOR_PLAYBACK_MS = 1_500
+    private const val BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS = 2_000
     private const val LOCAL_FILE_MIN_BUFFER_MS = 5_000
     private const val LOCAL_FILE_MAX_BUFFER_MS = 15_000
     private const val LOCAL_FILE_TARGET_BUFFER_MB = 48
@@ -99,8 +100,8 @@ internal object AuramoviesExoPlayerPerformanceHelper {
                 .setBufferDurationsMs(
                     DefaultLoadControl.DEFAULT_MIN_BUFFER_MS,
                     50_000,
-                    DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS,
-                    DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
+                    BUFFER_FOR_PLAYBACK_MS,
+                    BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
                 )
                 .build()
         }
@@ -111,7 +112,7 @@ internal object AuramoviesExoPlayerPerformanceHelper {
             minBufferMs = MIN_BUFFER_MS,
             maxBufferMs = MAX_BUFFER_MS,
             bufferForPlaybackMs = BUFFER_FOR_PLAYBACK_MS,
-            bufferForPlaybackAfterRebufferMs = BUFFER_FOR_PLAYBACK_MS,
+            bufferForPlaybackAfterRebufferMs = BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
             backBufferMs = PlaybackBufferSettings.DEFAULT_BACK_BUFFER_MS,
         )
     }

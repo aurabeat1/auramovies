@@ -147,7 +147,8 @@ fun AuramoviesNavigationBar(
             .then(
                 if (hazeState != null) {
                     Modifier.hazeEffect(state = hazeState) {
-                        blurRadius = 24.dp
+                        blurRadius = 12.dp
+                        noiseFactor = 0f
                     }
                 } else {
                     Modifier
