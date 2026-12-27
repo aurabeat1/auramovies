@@ -591,6 +591,8 @@ final class MPVPlayerViewController: UIViewController {
         checkError(mpv_set_option_string(mpv, "demuxer-max-bytes", "64MiB"))
         checkError(mpv_set_option_string(mpv, "demuxer-max-back-bytes", "16MiB"))
         checkError(mpv_set_option_string(mpv, "network-timeout", "15"))
+        checkError(mpv_set_option_string(mpv, "vd-lavc-threads", "0"))
+        checkError(mpv_set_option_string(mpv, "framedrop", "vo"))
 
         checkError(mpv_initialize(mpv))
         applyAudioLanguagePreferences(preferredAudioLanguages)
