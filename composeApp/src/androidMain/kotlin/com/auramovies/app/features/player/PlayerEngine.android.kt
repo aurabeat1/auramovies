@@ -2069,7 +2069,12 @@ private class AuramoviesLibmpvView(
         mpv.setOptionString("demuxer-readahead-secs", "20").logIfMpvError("demuxer-readahead-secs")
         mpv.setOptionString("demuxer-max-bytes", "$cacheBytes").logIfMpvError("demuxer-max-bytes")
         mpv.setOptionString("demuxer-max-back-bytes", "${(cacheBytes / 4L).coerceAtLeast(16L * 1024L * 1024L)}").logIfMpvError("demuxer-max-back-bytes")
+        mpv.setOptionString("demuxer-seekable-cache", "yes").logIfMpvError("demuxer-seekable-cache")
         mpv.setOptionString("network-timeout", "15").logIfMpvError("network-timeout")
+        mpv.setOptionString(
+            "stream-lavf-o",
+            "reconnect=1,reconnect_on_network_error=1,reconnect_on_http_error=408,429,500,502,503,504,reconnect_delay_max=15",
+        ).logIfMpvError("stream-lavf-o")
         mpv.setOptionString("vd-lavc-threads", "0").logIfMpvError("vd-lavc-threads")
         mpv.setOptionString("framedrop", "vo").logIfMpvError("framedrop")
         // Room above 100% for the player's amplification (+10 dB is about 316%).

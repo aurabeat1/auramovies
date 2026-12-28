@@ -1874,7 +1874,8 @@ private:
             } else {
                 setMpvOptionStringLocked("vd-lavc-software-fallback", "yes");
             }
-            setMpvOptionStringLocked("vd-lavc-threads", "4");
+            setMpvOptionStringLocked("vd-lavc-threads", "0");
+            setMpvOptionStringLocked("framedrop", "vo");
             setMpvOptionStringLocked("tone-mapping", "bt.2390");
             setMpvOptionStringLocked("dither-depth", "auto");
             if (fastProfile) {
@@ -1884,12 +1885,18 @@ private:
                 setMpvOptionStringLocked("scale", "spline36");
                 setMpvOptionStringLocked("cscale", "spline36");
             }
+            setMpvOptionStringLocked("cache", "yes");
+            setMpvOptionStringLocked("cache-pause", "yes");
+            setMpvOptionStringLocked("cache-pause-initial", "yes");
+            setMpvOptionStringLocked("cache-pause-wait", "1");
+            setMpvOptionStringLocked("demuxer-readahead-secs", "20");
             setMpvOptionStringLocked("demuxer-max-bytes", "150MiB");
             setMpvOptionStringLocked("demuxer-max-back-bytes", "50MiB");
             setMpvOptionStringLocked("demuxer-seekable-cache", "yes");
+            setMpvOptionStringLocked("network-timeout", "15");
             setMpvOptionStringLocked(
                 "stream-lavf-o",
-                "reconnect=1,reconnect_on_network_error=1,reconnect_on_http_error=%23%408,429,500,502,503,504,reconnect_delay_max=15"
+                "reconnect=1,reconnect_on_network_error=1,reconnect_on_http_error=408,429,500,502,503,504,reconnect_delay_max=15"
             );
             std::string shaderCacheDirectory = mpvShaderCacheDirectory();
             if (!shaderCacheDirectory.empty()) {

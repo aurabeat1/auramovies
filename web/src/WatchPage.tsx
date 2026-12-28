@@ -358,6 +358,12 @@ export default function WatchPage({ user, mediaType, mediaId, onNavigate }: Watc
         lowLatencyMode: false,
         maxBufferLength: 15,
         maxMaxBufferLength: 30,
+        backBufferLength: 10,
+        maxBufferHole: 0.5,
+        startFragPrefetch: true,
+        fragLoadingMaxRetry: 6,
+        manifestLoadingMaxRetry: 3,
+        nudgeMaxRetry: 5,
         startLevel: -1,
       });
       hls.loadSource(url);
@@ -367,8 +373,21 @@ export default function WatchPage({ user, mediaType, mediaId, onNavigate }: Watc
         video.playbackRate = speed;
         video.play().catch(() => {});
       });
+      let networkRetries = 0;
+      let mediaRetries = 0;
       hls.on(Hls.Events.ERROR, (_e, data) => {
-        if (data.fatal) setPlayError(true);
+        if (!data.fatal) return;
+        if (data.type === Hls.ErrorTypes.NETWORK_ERROR && networkRetries < 3) {
+          networkRetries += 1;
+          hls.startLoad();
+          return;
+        }
+        if (data.type === Hls.ErrorTypes.MEDIA_ERROR && mediaRetries < 2) {
+          mediaRetries += 1;
+          hls.recoverMediaError();
+          return;
+        }
+        setPlayError(true);
       });
       return () => hls.destroy();
     }

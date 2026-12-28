@@ -2068,6 +2068,21 @@ JNIEXPORT jlong JNICALL NP(create)(
             mpv_set_option_string(m, "vd-lavc-software-fallback", "yes");
         }
         mpv_set_option_string(m, "vd-lavc-threads", "0");
+        mpv_set_option_string(m, "framedrop", "vo");
+        mpv_set_option_string(m, "cache", "yes");
+        mpv_set_option_string(m, "cache-pause", "yes");
+        mpv_set_option_string(m, "cache-pause-initial", "yes");
+        mpv_set_option_string(m, "cache-pause-wait", "1");
+        mpv_set_option_string(m, "demuxer-readahead-secs", "20");
+        mpv_set_option_string(m, "demuxer-max-bytes", "150MiB");
+        mpv_set_option_string(m, "demuxer-max-back-bytes", "32MiB");
+        mpv_set_option_string(m, "demuxer-seekable-cache", "yes");
+        mpv_set_option_string(m, "network-timeout", "15");
+        mpv_set_option_string(
+            m,
+            "stream-lavf-o",
+            "reconnect=1,reconnect_on_network_error=1,reconnect_on_http_error=408,429,500,502,503,504,reconnect_delay_max=15"
+        );
         mpv_set_option_string(m, "target-colorspace-hint", "yes");
         mpv_set_option_string(m, "target-colorspace-hint-mode", "source");
 

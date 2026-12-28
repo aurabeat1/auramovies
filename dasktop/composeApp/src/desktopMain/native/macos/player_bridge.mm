@@ -1787,17 +1787,26 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
         setMpvOptionString(_mpv, "vd-lavc-software-fallback", "yes");
     }
     setMpvOptionString(_mpv, "vd-lavc-threads", "0");
+    setMpvOptionString(_mpv, "framedrop", "vo");
     setMpvOptionString(_mpv, "target-colorspace-hint", "yes");
     setMpvOptionString(_mpv, "target-colorspace-hint-mode", "source");
     setMpvOptionString(_mpv, "target-colorspace-hint-strict", "no");
     setMpvOptionString(_mpv, "tone-mapping", "auto");
     setMpvOptionString(_mpv, "hdr-compute-peak", "no");
     setMpvOptionString(_mpv, "dither-depth", "auto");
+    setMpvOptionString(_mpv, "cache", "yes");
+    setMpvOptionString(_mpv, "cache-pause", "yes");
+    setMpvOptionString(_mpv, "cache-pause-initial", "yes");
+    setMpvOptionString(_mpv, "cache-pause-wait", "1");
+    setMpvOptionString(_mpv, "demuxer-readahead-secs", "20");
     setMpvOptionString(_mpv, "demuxer-max-bytes", "150MiB");
+    setMpvOptionString(_mpv, "demuxer-max-back-bytes", "32MiB");
+    setMpvOptionString(_mpv, "demuxer-seekable-cache", "yes");
+    setMpvOptionString(_mpv, "network-timeout", "15");
     setMpvOptionString(
         _mpv,
         "stream-lavf-o",
-        "reconnect=1,reconnect_on_network_error=1,reconnect_on_http_error=%23%408,429,500,502,503,504,reconnect_delay_max=15"
+        "reconnect=1,reconnect_on_network_error=1,reconnect_on_http_error=408,429,500,502,503,504,reconnect_delay_max=15"
     );
 
     if (headerLines.count > 0) {

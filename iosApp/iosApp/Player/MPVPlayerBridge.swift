@@ -563,6 +563,7 @@ final class MPVPlayerViewController: UIViewController {
         checkError(mpv_set_option_string(mpv, "gpu-api", "vulkan"))
         checkError(mpv_set_option_string(mpv, "gpu-context", "moltenvk"))
         checkError(mpv_set_option_string(mpv, "hwdec", "videotoolbox"))
+        checkError(mpv_set_option_string(mpv, "hwdec-codecs", "all"))
         // iOS can invalidate the VideoToolbox session (e.g. Notification Center during PiP).
         // FFmpeg recreates it at the next frames; keep hardware decoding meanwhile.
         checkError(mpv_set_option_string(mpv, "hwdec-software-fallback", "300"))
@@ -590,7 +591,15 @@ final class MPVPlayerViewController: UIViewController {
         checkError(mpv_set_option_string(mpv, "demuxer-readahead-secs", "20"))
         checkError(mpv_set_option_string(mpv, "demuxer-max-bytes", "64MiB"))
         checkError(mpv_set_option_string(mpv, "demuxer-max-back-bytes", "16MiB"))
+        checkError(mpv_set_option_string(mpv, "demuxer-seekable-cache", "yes"))
         checkError(mpv_set_option_string(mpv, "network-timeout", "15"))
+        checkError(
+            mpv_set_option_string(
+                mpv,
+                "stream-lavf-o",
+                "reconnect=1,reconnect_on_network_error=1,reconnect_on_http_error=408,429,500,502,503,504,reconnect_delay_max=15"
+            )
+        )
         checkError(mpv_set_option_string(mpv, "vd-lavc-threads", "0"))
         checkError(mpv_set_option_string(mpv, "framedrop", "vo"))
 

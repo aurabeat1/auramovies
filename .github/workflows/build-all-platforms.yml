@@ -15,6 +15,7 @@ on:
           - desktop-linux
           - desktop-macos
           - ios
+          - webos
         default: all
       ios_configuration:
         description: iOS build configuration (Debug is much faster for unsigned test IPAs)
@@ -481,4 +482,48 @@ jobs:
         with:
           name: auramovies-ios-unsigned-ipa
           path: build/ios-ipa/*.ipa
+          retention-days: 14
+
+  webos:
+    name: LG webOS TV (.ipk)
+    if: ${{ inputs.platform == 'all' || inputs.platform == 'webos' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: "lg tv"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: "lg tv/package-lock.json"
+      - name: Configure webOS local.properties
+        env:
+          AURAMOVIES_LOCAL_PROPERTIES: ${{ secrets.AURAMOVIES_LOCAL_PROPERTIES }}
+          SUPABASE_URL: ${{ secrets.AURAMOVIES_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.AURAMOVIES_SUPABASE_ANON_KEY }}
+        run: |
+          if [ -n "${AURAMOVIES_LOCAL_PROPERTIES//[[:space:]]/}" ]; then
+            printf '%s\n' "$AURAMOVIES_LOCAL_PROPERTIES" > local.properties
+          else
+            {
+              echo "AURAMOVIES_SUPABASE_URL=${SUPABASE_URL}"
+              echo "AURAMOVIES_SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}"
+              echo "AURAMOVIES_SUPABASE_FALLBACK_URL=${SUPABASE_URL}"
+              echo "TV_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/tv-login"
+              echo "DEVICE_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/link"
+              echo "SUPPORTERS_API_BASE_URL=https://auramovies-umber.vercel.app/"
+              echo "SUPPORT_URL=https://auramovies-umber.vercel.app/#supporters"
+            } > local.properties
+          fi
+      - name: Install dependencies
+        run: npm ci
+      - name: Package webOS IPK
+        run: npm run package:webos
+      - uses: actions/upload-artifact@v4
+        with:
+          name: auramovies-webos-ipk
+          path: "lg tv/space.auramovies.webos_*_all.ipk"
           retention-days: 14

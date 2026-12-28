@@ -1,0 +1,5 @@
+{
+  "name": "space.auramovies.webos.service",
+  "private": true,
+  "main": "src/index.js"
+}
