@@ -40,13 +40,13 @@ data class TvServerProbeResult(
 )
 
 object TvSmartStreamSpeedDiagnoser {
-    private const val SPEED_TEST_URL = "https://speed.cloudflare.com/__down?bytes=1048576"
+    private const val SPEED_TEST_URL = "https://speed.cloudflare.com/__down?bytes=262144"
     private const val LATENCY_FALLBACK_URL = "https://www.gstatic.com/generate_204"
-    private const val SPEED_CACHE_TTL_MS = 120_000L
-    private const val SPEED_TEST_TIMEOUT_MS = 5_000
-    private const val SERVER_PROBE_TIMEOUT_MS = 2_500
-    private const val MAX_PROBE_CANDIDATES = 8
-    private const val MAX_CONCURRENT_PROBES = 4
+    private const val SPEED_CACHE_TTL_MS = 600_000L
+    private const val SPEED_TEST_TIMEOUT_MS = 2_000
+    private const val SERVER_PROBE_TIMEOUT_MS = 1_500
+    private const val MAX_PROBE_CANDIDATES = 5
+    private const val MAX_CONCURRENT_PROBES = 5
 
     private val Regex4K = Regex("""\b(2160p|4k|uhd)\b""", RegexOption.IGNORE_CASE)
     private val Regex1080p = Regex("""\b(1080p|fhd|full[\s._-]?hd)\b""", RegexOption.IGNORE_CASE)
@@ -124,7 +124,7 @@ object TvSmartStreamSpeedDiagnoser {
             var totalBytes = 0L
             val downloadStart = System.currentTimeMillis()
             conn.inputStream.use { input ->
-                while (totalBytes < 1_048_576L) {
+                while (totalBytes < 262_144L) {
                     val read = input.read(buffer)
                     if (read <= 0) break
                     totalBytes += read
