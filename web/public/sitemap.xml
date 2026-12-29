@@ -1,22 +1,22 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://auramovies-umber.vercel.app/</loc>
+    <loc>https://auramovies.xo.je/</loc>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://auramovies-umber.vercel.app/auraweb</loc>
+    <loc>https://auramovies.xo.je/auraweb</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://auramovies-umber.vercel.app/tv-login</loc>
+    <loc>https://auramovies.xo.je/tv-login</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://auramovies-umber.vercel.app/link</loc>
+    <loc>https://auramovies.xo.je/link</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>

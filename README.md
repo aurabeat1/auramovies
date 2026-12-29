@@ -10,7 +10,7 @@
 
 *The **AuraMovies Open Source Project** unites cross-platform movie and TV discovery, TMDB metadata, addons, and 4K HDR playback across **AuraMovies Android and iOS**, Android TV / Fire TV, Desktop, LG webOS, and Web.*
 
-**Official Website:** https://auramovies-umber.vercel.app/ · **GitHub:** https://github.com/aurabeat1/auramovies
+**Official Website:** https://auramovies.xo.je/ · **GitHub:** https://github.com/aurabeat1/auramovies
 
 <br/>
 
@@ -185,10 +185,11 @@ Download prebuilt packages from [**Releases**](https://github.com/aurabeat1/aura
 
 | Service | Endpoint / URL | Purpose |
 |---|---|---|
-| **Web App & Player** | https://auramovies-umber.vercel.app/ | AuraWeb streaming & account portal |
-| **TV Login Pairing** | https://auramovies-umber.vercel.app/tv-login | Pair Android TV / Fire TV / LG webOS |
-| **Device Link** | https://auramovies-umber.vercel.app/link | Link mobile & desktop devices |
-| **Supporters** | https://auramovies-umber.vercel.app/#supporters | Support & project updates |
+| **Web App & Player** | https://auramovies.xo.je/ | Official AuraWeb streaming & account portal |
+| **TV Login Pairing** | https://auramovies.xo.je/tv-login | Pair Android TV / Fire TV / LG webOS |
+| **Device Link** | https://auramovies.xo.je/link | Link mobile & desktop devices |
+| **Supporters** | https://auramovies.xo.je/#supporters | Support & project updates |
+| **Vercel Mirror** | https://auramovies-umber.vercel.app/ | Secondary hosting mirror |
 | **GitHub Releases** | https://github.com/aurabeat1/auramovies/releases | Official release downloads |
 | **GitHub Actions CI** | https://github.com/aurabeat1/auramovies/actions/workflows/build-all-platforms.yml | All-platform build artifacts |
 | **Issue Tracker** | https://github.com/aurabeat1/auramovies/issues | Bug reports & feature requests |
