@@ -43,13 +43,13 @@ data class SmartStreamSelectionResult(
 )
 
 object SmartStreamSpeedDiagnoser {
-    private const val SPEED_TEST_URL = "https://speed.cloudflare.com/__down?bytes=1048576"
+    private const val SPEED_TEST_URL = "https://speed.cloudflare.com/__down?bytes=262144"
     private const val LATENCY_FALLBACK_URL = "https://www.gstatic.com/generate_204"
-    private const val SPEED_CACHE_TTL_MS = 120_000L
-    private const val SPEED_TEST_TIMEOUT_MS = 6_000L
-    private const val SERVER_PROBE_TIMEOUT_MS = 2_500L
-    private const val MAX_PROBE_CANDIDATES = 8
-    private const val MAX_CONCURRENT_PROBES = 4
+    private const val SPEED_CACHE_TTL_MS = 600_000L
+    private const val SPEED_TEST_TIMEOUT_MS = 2_000L
+    private const val SERVER_PROBE_TIMEOUT_MS = 1_500L
+    private const val MAX_PROBE_CANDIDATES = 5
+    private const val MAX_CONCURRENT_PROBES = 5
 
     private val Regex4K = Regex("""\b(2160p|4k|uhd)\b""", RegexOption.IGNORE_CASE)
     private val Regex1080p = Regex("""\b(1080p|fhd|full[\s._-]?hd)\b""", RegexOption.IGNORE_CASE)
@@ -128,7 +128,7 @@ object SmartStreamSpeedDiagnoser {
                 val buffer = ByteArray(16 * 1024)
                 var totalBytes = 0L
                 val downloadStartedAt = EpisodeReleaseDatePlatform.nowEpochMs()
-                while (totalBytes < 1_048_576L) {
+                while (totalBytes < 262_144L) {
                     val read = channel.readAvailable(buffer, 0, buffer.size)
                     if (read <= 0) break
                     totalBytes += read
@@ -149,7 +149,7 @@ object SmartStreamSpeedDiagnoser {
         }
 
     private suspend fun measureLatencyFallback(nowEpochMs: Long): NetworkSpeedResult? =
-        withTimeoutOrNull(3_000L) {
+        withTimeoutOrNull(1_500L) {
             runCatching {
                 val startedAt = EpisodeReleaseDatePlatform.nowEpochMs()
                 val response = httpClient.get(LATENCY_FALLBACK_URL)
@@ -187,10 +187,38 @@ object SmartStreamSpeedDiagnoser {
             )
         }
 
-        val speedResult = if (speedDiagnosisEnabled && preferredQuality == StreamQualityTarget.AUTO) {
-            diagnoseNetworkSpeed(forceRefresh = false)
+        val shouldMeasureSpeed = speedDiagnosisEnabled && preferredQuality == StreamQualityTarget.AUTO
+        val initialQuality = preferredQuality.takeIf { it != StreamQualityTarget.AUTO }
+            ?: _lastSpeedResult.value?.recommendedQuality
+            ?: StreamQualityTarget.FHD_1080P
+
+        val initialRanked = rankCandidates(
+            candidates = candidates,
+            targetQuality = initialQuality,
+            probesByUrl = emptyMap(),
+            preferredAudioLanguage = preferredAudioLanguage,
+        )
+
+        val urlsToProbe = if (probeServersEnabled) {
+            initialRanked
+                .mapNotNull { it.playableDirectUrl }
+                .filter { it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true) }
+                .distinct()
+                .take(MAX_PROBE_CANDIDATES)
         } else {
-            _lastSpeedResult.value
+            emptyList()
+        }
+
+        // Run network speed diagnosis and server reachability probes in parallel so auto-play
+        // never blocks sequentially on a slow speed test before probing streams.
+        val (speedResult, probes) = coroutineScope {
+            val speedDeferred = async {
+                if (shouldMeasureSpeed) diagnoseNetworkSpeed(forceRefresh = false) else _lastSpeedResult.value
+            }
+            val probesDeferred = async {
+                if (urlsToProbe.isNotEmpty()) probeServerUrls(urlsToProbe, initialRanked) else emptyMap()
+            }
+            speedDeferred.await() to probesDeferred.await()
         }
 
         val effectiveQuality = when {
@@ -199,44 +227,16 @@ object SmartStreamSpeedDiagnoser {
             else -> StreamQualityTarget.FHD_1080P
         }
 
-        val preRanked = rankCandidates(
-            candidates = candidates,
-            targetQuality = effectiveQuality,
-            probesByUrl = emptyMap(),
-            preferredAudioLanguage = preferredAudioLanguage,
-        )
-
-        if (!probeServersEnabled) {
-            return SmartStreamSelectionResult(
-                rankedStreams = preRanked,
-                diagnosedSpeed = speedResult,
-                effectiveQuality = effectiveQuality,
-                probedServerCount = 0,
+        val finalRanked = if (probes.isEmpty() && effectiveQuality == initialQuality) {
+            initialRanked
+        } else {
+            rankCandidates(
+                candidates = candidates,
+                targetQuality = effectiveQuality,
+                probesByUrl = probes,
+                preferredAudioLanguage = preferredAudioLanguage,
             )
         }
-
-        val urlsToProbe = preRanked
-            .mapNotNull { it.playableDirectUrl }
-            .filter { it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true) }
-            .distinct()
-            .take(MAX_PROBE_CANDIDATES)
-
-        if (urlsToProbe.isEmpty()) {
-            return SmartStreamSelectionResult(
-                rankedStreams = preRanked,
-                diagnosedSpeed = speedResult,
-                effectiveQuality = effectiveQuality,
-                probedServerCount = 0,
-            )
-        }
-
-        val probes = probeServerUrls(urlsToProbe, preRanked)
-        val finalRanked = rankCandidates(
-            candidates = candidates,
-            targetQuality = effectiveQuality,
-            probesByUrl = probes,
-            preferredAudioLanguage = preferredAudioLanguage,
-        )
 
         return SmartStreamSelectionResult(
             rankedStreams = finalRanked,

@@ -291,8 +291,6 @@ object StreamsRepository {
                 .associate { it.addonId to it.scrapers.size }
                 .toMutableMap()
             val pluginFirstErrorByAddonId = mutableMapOf<String, String>()
-                pluginProviderGroups.sumOf { it.scrapers.size } +
-                serverSources.size
 
             val installedAddonNames = installedAddonOrder.toSet()
             val installedAddonIds = streamAddons.map { it.addonId }.toSet()
@@ -333,18 +331,22 @@ object StreamsRepository {
                 if (autoPlayMode == StreamAutoPlayMode.SMART_BEST_SERVER) {
                     val candidates = evaluation.readyStreams.ifEmpty { listOfNotNull(evaluation.stream) }
                     scope.launch {
-                        val smartResult = SmartStreamSpeedDiagnoser.selectBestAndFastestStream(
-                            candidates = candidates,
-                            preferredQuality = playerSettings.smartAutoPlayPreferredQuality,
-                            speedDiagnosisEnabled = playerSettings.smartAutoPlaySpeedDiagnosisEnabled,
-                            probeServersEnabled = playerSettings.smartAutoPlayProbeServersEnabled,
-                            preferredAudioLanguage = playerSettings.preferredAudioLanguage,
-                        )
-                        val ranked = smartResult.rankedStreams.ifEmpty { candidates }
+                        val smartResult = kotlinx.coroutines.withTimeoutOrNull(4_000L) {
+                            runCatching {
+                                SmartStreamSpeedDiagnoser.selectBestAndFastestStream(
+                                    candidates = candidates,
+                                    preferredQuality = playerSettings.smartAutoPlayPreferredQuality,
+                                    speedDiagnosisEnabled = playerSettings.smartAutoPlaySpeedDiagnosisEnabled,
+                                    probeServersEnabled = playerSettings.smartAutoPlayProbeServersEnabled,
+                                    preferredAudioLanguage = playerSettings.preferredAudioLanguage,
+                                )
+                            }.getOrNull()
+                        }
+                        val ranked = smartResult?.rankedStreams?.ifEmpty { candidates } ?: candidates
                         val best = ranked.first()
                         log.d {
-                            "Smart auto-play picked '${best.streamLabel}' (quality=${smartResult.effectiveQuality}, " +
-                                "speed=${smartResult.diagnosedSpeed?.downloadMbps} Mbps, probed=${smartResult.probedServerCount})"
+                            "Smart auto-play picked '${best.streamLabel}' (quality=${smartResult?.effectiveQuality}, " +
+                                "speed=${smartResult?.diagnosedSpeed?.downloadMbps} Mbps, probed=${smartResult?.probedServerCount ?: 0})"
                         }
                         _uiState.update { current ->
                             if (current.requestToken != requestToken) return@update current
