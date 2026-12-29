@@ -12,6 +12,9 @@ import java.nio.ByteOrder
 
 /** Receives the player's own decoded audio (mono) as it is handed to the audio output. */
 internal interface PlaybackPcmListener {
+    /** Fast lock-free check made before touching or duplicating the audio buffer. */
+    fun isActive(): Boolean = true
+
     /** Cheap check made per buffer; [mediaTimeUs] is where the buffer starts on the media timeline. */
     fun wantsPlaybackPcm(mediaTimeUs: Long, durationUs: Long): Boolean
 
@@ -56,7 +59,7 @@ internal class PlaybackAudioTap(
         val format = pcmFormat
         // Retry the same partially consumed buffer only once. Different decoded buffers can
         // legitimately share a timestamp (e.g. laced Opus), including a reused codec buffer.
-        if (format != null && buffer !== pendingBuffer) {
+        if (format != null && buffer !== pendingBuffer && listener.isActive()) {
             pendingBuffer = buffer
             try {
                 tap(buffer, format, presentationTimeUs - outputStreamOffsetUs)

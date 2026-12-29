@@ -104,7 +104,7 @@ internal class PlaybackSpeedAwareAudioSink(
     }
 
     override fun getFormatOffloadSupport(format: Format): AudioOffloadSupport {
-        if (shouldRejectDirectPlayback(format)) {
+        if (shouldRejectDirectPlayback(format) || android.os.Build.VERSION.SDK_INT <= android.os.Build.VERSION_CODES.P) {
             return AudioOffloadSupport.DEFAULT_UNSUPPORTED
         }
         return super.getFormatOffloadSupport(format)

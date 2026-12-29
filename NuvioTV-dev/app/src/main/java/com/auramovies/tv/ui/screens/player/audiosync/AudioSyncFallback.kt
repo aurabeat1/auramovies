@@ -678,6 +678,8 @@ internal object AudioSyncTaps {
 
     /** Hears the player's own decoded audio where the look-ahead copy can't be decoded. */
     fun wrapAudioSink(sink: AudioSink): AudioSink = PlaybackAudioTap(sink, object : PlaybackPcmListener {
+        override fun isActive(): Boolean = active != null
+
         override fun wantsPlaybackPcm(mediaTimeUs: Long, durationUs: Long): Boolean =
             active?.wantsPlaybackPcm(mediaTimeUs, durationUs) == true
 
