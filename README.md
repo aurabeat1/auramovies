@@ -42,38 +42,65 @@
   <tr>
     <td width="50%" valign="top">
 
-#### Playback Engines
+#### Playback & Video Engines
 - **Dual native playback** — **ExoPlayer (Media3)** on Android/TV and **libmpv / MPVKit** on Android, iOS, and Desktop.
-- **4K HDR & Dolby Vision** — hardware-accelerated decoding via VideoToolbox, D3D11VA, NVDEC/VAAPI, and MediaCodec.
+- **4K HDR, HDR10+ & Dolby Vision** — hardware decoding via VideoToolbox, D3D11VA, NVDEC/VAAPI, and MediaCodec, with DV7→HEVC mapping option.
 - **Fast-start caching & recovery** — low-latency startup, seekable RAM cache, `framedrop=vo`, auto-threaded decoding, and HTTP 408/429/5xx auto-reconnect.
-- **Styled ASS / SSA subtitles** — atlas-based libass rendering, RTL shaping, custom font styling, and external subtitle sync.
-- **Smart auto-play** — binge-group matching, parallel server probing with hang protection, and automatic fallback.
-- **Spatial Audio Engine settings** — unified **Standard**, **OpenJOC (Atmos Spatial)**, and **AetherEngine (Apple)** preference across platforms.
-- **PiP & Now Playing** — background playback and native media-session controls.
+- **Tunable buffer engine** — custom min/max buffer, initial playback wait, rebuffer threshold, and back-buffer limits.
+- **VOD cache & offline downloads** — save media for offline viewing with Live Activity / Downloads Widget support on iOS.
+- **Picture-in-Picture & background audio** — system Now Playing, lock-screen controls, and foreground media sessions.
+- **Frame-rate matching & aspect ratio** — smooth cinema cadence and flexible zoom/crop modes.
+- **External player launch** — hand off streams to third-party players anytime.
 
-#### Sync, Addons & Servers
-- **Stremio-compatible addons** — stream, catalog, metadata, and subtitle addons.
-- **Media servers** — Plex and Silo library/artwork integrations.
-- **Profiles & cloud sync** — PIN-protected profiles with synced settings and watch state.
-- **Tracking services** — Trakt, SIMKL, and MDBList scrobbling and resume prompts.
-- **QR & code device pairing** — seamless sign-in for Android TV, Fire TV, and LG webOS TV.
+#### Audio & Subtitles
+- **Styled ASS / SSA subtitles** — atlas-based **libass** rendering, custom fonts, size/offset/bold styling, HDR text color, and RTL shaping.
+- **External & sidecar subtitles** — OpenSubtitles hash matching, cached subtitle loading, and web `.srt`/`.vtt` upload.
+- **Audio controls** — volume amplification boost, night mode, skip silence, stereo/surround downmix, LFE level, and tunneled playback.
+- **Per-device audio delay** — remembers sync offsets separately per speaker or Bluetooth device.
+- **Audio auto-sync** — powered by **Sherpa-onnx** for automatic subtitle & audio alignment.
+- **Spatial Audio Engine setting** — unified **Standard**, **OpenJOC (Atmos Spatial)**, and **AetherEngine (Apple)** option across all platforms.
+- **Preferred & secondary languages** — smart audio and subtitle track selection (including forced subtitles).
+
+#### Sources, Addons & Streaming
+- **Stremio-compatible addons** — stream, catalog, metadata, and subtitle addons with custom ordering and enable/disable toggles.
+- **Unified plugin system** — extensible scraper repositories and grouped stream presentation.
+- **Direct Debrid integration** — instant debrid resolution, link caching, and stream badge formatting.
+- **Built-in P2P & Usenet engines** — cross-platform torrent (`nuvio-engine`) and Usenet (`nuvio-usenet-engine`) streaming with live stats.
+- **Media servers** — **Plex** and **Silo** artwork, streaming, and user-state integration.
+- **Smart auto-play & fallback** — binge-group matching, filename/infoHash matching, regex presets, parallel server probing with hang protection, and automatic source fallback.
+- **Stream badges & filtering** — filter by addon, quality (`4K`, `1080p`, `720p`, `480p`), HDR/DV, codec, and audio format.
 
     </td>
     <td width="50%" valign="top">
 
-#### Performance & Aura Movies Enhancements
-- **Low-RAM Fire TV Stick tuned** — throttled addon manifest sweeps (`Semaphore(4)`) and RAM-aware image decoding to eliminate stop-the-world GC pauses on 1 GB TV sticks.
-- **Faster poster loading** — `CacheStrategy.DEFAULT` disk caching, raised OkHttp concurrency (`48`/`24`), fast-fail timeouts, `Precision.INEXACT`, and right-sized `w342` TMDB posters on webOS.
-- **Smoother 60fps UI** — tuned Haze blur radii and reduced full-screen `backdrop-filter` overhead across Android, iOS, Desktop, TV, and LG webOS.
-- **Full-width Aura Movies branding** — crisp transparent neon TV+play wordmark and launch animations across all platforms.
-- **Unified multi-platform CI** — single **Build All Platforms** workflow producing Android, Android TV (R8 Release), iOS, Windows, macOS, Linux, and LG webOS builds.
+#### Discovery, Library & Experience
+- **Rich Home & Hero carousel** — dynamic artwork backdrops, ratings badges, inline logos, and trailer previews.
+- **Custom Collections & Catalogs** — reorder catalogs, browse folders, discover filters, and "See All" virtualized grids.
+- **Release Calendar** — track upcoming episodes and movie releases.
+- **Global Search & Cast Details** — search across addons/TMDB, explore actor filmographies, and "More Like This" recommendations.
+- **Episode Shuffle** — instant random episode picker for series.
+- **Continue Watching & Next Episode** — smart resume prompts, up-next overlay, skip intro/recap, and post-play recommendations.
+- **Custom Posters & Artwork** — user-configured custom poster overrides with automatic fallback.
+- **Modern frosted-glass UI** — tuned Haze blur, AMOLED mode, and 7 themes (`Original`, `Gold`, `Jade`, `Rose Gold`, `Arctic Blue`, `Graphite`, `AMOLED`).
+- **Full-width TV & Controller UI** — D-pad / remote navigation on Android TV, Fire TV, LG webOS, and gamepad support on Desktop.
+- **Notifications** — new episode and release reminders.
 
-#### Controls & Customization
-- **Custom themes** — Original, Gold, Jade, Rose Gold, Arctic Blue, Graphite, and AMOLED.
-- **Tunable buffering** — configure min/max buffer, initial start threshold, and back-buffer retention.
-- **Audio & sync tools** — amplification, night mode, downmix channels, per-device audio delay, and Sherpa-onnx auto-sync.
-- **Web companion** — browser playback via **HLS.js** with auto-recovery and SRT/VTT subtitle upload.
-- **External players** — optional handoff to third-party players.
+#### Accounts, Sync & Social
+- **Watch Party** — synchronized group watching with in-player party panel and chat.
+- **Multi-profile support** — switchable profiles with custom avatars, colors, and PIN protection.
+- **Cloud sync & Auth** — Supabase-backed account sync across settings, addons, library, and watch progress.
+- **Trakt, SIMKL & MDBList** — two-way scrobbling, watched history, library sync, ratings, and comments.
+- **TMDB enrichment** — localized metadata, credits, logos, stills, and trailers.
+- **QR & code device pairing** — fast sign-in for Android TV, Fire TV, and LG webOS via web companion pages.
+- **Discord Rich Presence** — live watching status on Desktop.
+- **Membership & in-app updater** — supporter badges/wordmarks and built-in release update checker (Android/TV/webOS).
+
+#### Aura Movies Performance & Platform Polish
+- **Low-RAM Fire TV Stick tuned** — `Semaphore(4)` addon manifest throttling and RAM-aware image concurrency/decoding (measured **-79% Java heap**, **8.8× faster** median frame time on a 922 MB Fire TV Stick).
+- **High-speed poster loading** — `CacheStrategy.DEFAULT` disk caching, raised OkHttp concurrency (`48`/`24`), fast-fail timeouts, `Precision.INEXACT`, and `w342` TMDB poster sizing on webOS.
+- **60fps blur optimization** — lowered full-screen Haze and CSS `backdrop-filter` overhead across Android, iOS, Desktop, TV, and LG webOS.
+- **Full-width transparent branding** — crisp neon TV+play wordmark and theme-matched splash animations.
+- **Web companion player** — React + Vite browser player powered by **HLS.js** with auto-recovery and `.srt`/`.vtt` subtitle upload.
 
     </td>
   </tr>
