@@ -159,8 +159,7 @@
   gap: 20px;
   border-radius: 20px;
   border: 1px solid rgba(var(--focus-color-rgb-legacy), 0.16);
-  background: rgba(var(--bg-elevated-rgb-legacy), 0.78);
-  backdrop-filter: blur(8px);
+  background: rgba(var(--bg-elevated-rgb-legacy), 0.9);
   padding: 18px;
   overflow: hidden;
 }

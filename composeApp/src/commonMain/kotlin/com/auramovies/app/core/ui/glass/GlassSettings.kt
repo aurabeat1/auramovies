@@ -53,9 +53,9 @@ data class GlassSettings(
     /** SOLID disables blur entirely. */
     val isGlass: Boolean get() = style != GlassStyle.SOLID
 
-    /** Resolved blur radius in dp. Premium = up to ~40dp. */
+    /** Resolved blur radius in dp. Capped at 16dp to keep glass surfaces smooth at 60fps. */
     fun blurRadiusDp(): Int =
-        if (!isGlass) 0 else (blurPercent * 40) / 100
+        if (!isGlass) 0 else (blurPercent * 16) / 100
 
     /**
      * Fill alpha for glass surfaces. More transparency → less opaque.
