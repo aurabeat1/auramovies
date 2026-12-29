@@ -1777,6 +1777,7 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
     setMpvOptionString(_mpv, "audio-channels", "auto");
     setMpvOptionString(_mpv, "stop-playback-on-init-failure", "no");
     setMpvOptionString(_mpv, "hwdec", "auto");
+    setMpvOptionString(_mpv, "hwdec-codecs", "all");
     setMpvOptionString(_mpv, "gpu-hwdec-interop", "auto");
     if (decoderPriority == 0) {
         setMpvOptionString(_mpv, "vd-lavc-software-fallback", "no");
@@ -1788,6 +1789,7 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
     }
     setMpvOptionString(_mpv, "vd-lavc-threads", "0");
     setMpvOptionString(_mpv, "framedrop", "vo");
+    setMpvOptionString(_mpv, "video-sync", "audio");
     setMpvOptionString(_mpv, "target-colorspace-hint", "yes");
     setMpvOptionString(_mpv, "target-colorspace-hint-mode", "source");
     setMpvOptionString(_mpv, "target-colorspace-hint-strict", "no");

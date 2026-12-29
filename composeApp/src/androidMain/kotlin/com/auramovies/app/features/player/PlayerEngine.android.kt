@@ -523,6 +523,7 @@ private fun ExoPlayerSurface(
             .setExtensionRendererMode(effectiveDecoderPriority)
             .setEnableDecoderFallback(true)
             .setMapDV7ToHevc(playerSettings.mapDV7ToHevc)
+            .apply { forceEnableMediaCodecAsynchronousQueueing() }
 
         val trackSelector = DefaultTrackSelector(context).apply {
             var parameters = buildUponParameters()
@@ -2052,6 +2053,7 @@ private class AuramoviesLibmpvView(
     override fun initOptions() {
         mpv.command("apply-profile", "fast")
         mpv.setOptionString("hwdec", if (hardwareDecodingEnabled) "auto" else "no")
+        mpv.setOptionString("hwdec-codecs", "all").logIfMpvError("hwdec-codecs")
         if (yuv420pEnabled) {
             mpv.setOptionString("vf", "format=yuv420p")
         }
@@ -2077,6 +2079,7 @@ private class AuramoviesLibmpvView(
         ).logIfMpvError("stream-lavf-o")
         mpv.setOptionString("vd-lavc-threads", "0").logIfMpvError("vd-lavc-threads")
         mpv.setOptionString("framedrop", "vo").logIfMpvError("framedrop")
+        mpv.setOptionString("video-sync", "audio").logIfMpvError("video-sync")
         // Room above 100% for the player's amplification (+10 dB is about 316%).
         mpv.setOptionString("volume-max", "$LIBMPV_MAX_VOLUME_PERCENT").logIfMpvError("volume-max")
         mpv.setOptionString("vd-lavc-film-grain", "cpu")

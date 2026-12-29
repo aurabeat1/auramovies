@@ -1876,6 +1876,7 @@ private:
             }
             setMpvOptionStringLocked("vd-lavc-threads", "0");
             setMpvOptionStringLocked("framedrop", "vo");
+            setMpvOptionStringLocked("video-sync", "audio");
             setMpvOptionStringLocked("tone-mapping", "bt.2390");
             setMpvOptionStringLocked("dither-depth", "auto");
             if (fastProfile) {

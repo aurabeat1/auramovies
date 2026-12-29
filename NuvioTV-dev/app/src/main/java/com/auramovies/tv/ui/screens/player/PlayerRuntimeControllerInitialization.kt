@@ -2342,6 +2342,11 @@ private class SubtitleOffsetRenderersFactory(
     private val presentCues: (List<Cue>) -> List<Cue> = { it }
 ) : DefaultRenderersFactory(context) {
 
+    init {
+        // Decouple MediaCodec input/output queueing onto a dedicated thread for higher, steadier FPS.
+        forceEnableMediaCodecAsynchronousQueueing()
+    }
+
     override fun buildVideoRenderers(
         context: Context,
         extensionRendererMode: Int,

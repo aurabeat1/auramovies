@@ -602,6 +602,7 @@ final class MPVPlayerViewController: UIViewController {
         )
         checkError(mpv_set_option_string(mpv, "vd-lavc-threads", "0"))
         checkError(mpv_set_option_string(mpv, "framedrop", "vo"))
+        checkError(mpv_set_option_string(mpv, "video-sync", "audio"))
 
         checkError(mpv_initialize(mpv))
         applyAudioLanguagePreferences(preferredAudioLanguages)

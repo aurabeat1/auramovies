@@ -952,7 +952,21 @@ class AuramoviesMpvSurfaceView @JvmOverloads constructor(
         // Already mpv's default, so nothing changes for other streams: stated because Usenet
         // payloads must stay in memory whatever a later default or configuration says.
         mpv.setOptionString("cache-on-disk", "no")
-        mpv.setOptionString("demuxer-max-back-bytes", "${64 * 1024 * 1024}")
+        mpv.setOptionString("demuxer-max-back-bytes", "${16 * 1024 * 1024}")
+        mpv.setOptionString("demuxer-readahead-secs", "20")
+        mpv.setOptionString("demuxer-seekable-cache", "yes")
+        mpv.setOptionString("cache", "yes")
+        mpv.setOptionString("cache-pause", "yes")
+        mpv.setOptionString("cache-pause-initial", "yes")
+        mpv.setOptionString("cache-pause-wait", "1")
+        mpv.setOptionString("network-timeout", "15")
+        mpv.setOptionString(
+            "stream-lavf-o",
+            "reconnect=1,reconnect_on_network_error=1,reconnect_on_http_error=408,429,500,502,503,504,reconnect_delay_max=15"
+        )
+        mpv.setOptionString("vd-lavc-threads", "0")
+        mpv.setOptionString("framedrop", "vo")
+        mpv.setOptionString("video-sync", "audio")
         mpv.setOptionString("keep-open", "yes")
         mpv.setOptionString("softvol", "yes")
         mpv.setOptionString("volume-max", MPV_MAX_VOLUME_PERCENT.toInt().toString())

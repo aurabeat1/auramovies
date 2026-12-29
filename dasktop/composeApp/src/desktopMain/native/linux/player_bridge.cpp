@@ -2058,6 +2058,7 @@ JNIEXPORT jlong JNICALL NP(create)(
             mpv_set_option_string(m, "audio-device", audioDevEnv);
         }
         mpv_set_option_string(m, "hwdec", hwdec);
+        mpv_set_option_string(m, "hwdec-codecs", "all");
         mpv_set_option_string(m, "gpu-hwdec-interop", "auto");
         if (decoderPriority == 0) {
             mpv_set_option_string(m, "vd-lavc-software-fallback", "no");
@@ -2069,6 +2070,7 @@ JNIEXPORT jlong JNICALL NP(create)(
         }
         mpv_set_option_string(m, "vd-lavc-threads", "0");
         mpv_set_option_string(m, "framedrop", "vo");
+        mpv_set_option_string(m, "video-sync", "audio");
         mpv_set_option_string(m, "cache", "yes");
         mpv_set_option_string(m, "cache-pause", "yes");
         mpv_set_option_string(m, "cache-pause-initial", "yes");
