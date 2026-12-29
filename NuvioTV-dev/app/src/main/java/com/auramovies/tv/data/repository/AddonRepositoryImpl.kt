@@ -33,6 +33,8 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import com.auramovies.tv.core.auth.AuthManager
 import com.auramovies.tv.core.sync.AddonSyncService
 import javax.inject.Inject
@@ -190,9 +192,12 @@ class AddonRepositoryImpl(
             if (!isCacheStale()) return
             lastManifestRefreshAttemptTime = clock()
             manifestRefreshJob = syncScope.launch {
+                val manifestSemaphore = Semaphore(4)
                 val refreshed = urls.map { url ->
                     async {
-                        fetchAddon(url)
+                        manifestSemaphore.withPermit {
+                            fetchAddon(url)
+                        }
                     }
                 }.awaitAll()
                 // isCacheStale() is re-evaluated every time installedAddonsFlow's combine emits -
@@ -289,6 +294,7 @@ class AddonRepositoryImpl(
 
                 if (hasCacheMiss) {
                     val fresh = coroutineScope {
+                        val manifestSemaphore = Semaphore(4)
                         urls.map { url ->
                             async {
                                 val canonical = canonicalizeUrl(url)
@@ -306,9 +312,11 @@ class AddonRepositoryImpl(
                                 // A placeholder carries no resources or catalogs, so it is not queried
                                 // for streams and contributes no catalog rows until a real manifest
                                 // arrives.
-                                (getCachedManifest(canonical) ?: when (val result = fetchAddon(url)) {
-                                    is NetworkResult.Success -> result.data
-                                    else -> placeholderAddon(canonical, userNames, enabled)
+                                (getCachedManifest(canonical) ?: manifestSemaphore.withPermit {
+                                    when (val result = fetchAddon(url)) {
+                                        is NetworkResult.Success -> result.data
+                                        else -> placeholderAddon(canonical, userNames, enabled)
+                                    }
                                 }).copy(enabled = enabled)
                             }
                         }.awaitAll()

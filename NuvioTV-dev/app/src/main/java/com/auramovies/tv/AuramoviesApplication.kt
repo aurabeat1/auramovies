@@ -139,10 +139,16 @@ class AuramoviesApplication : Application(), SingletonImageLoader.Factory {
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     override fun newImageLoader(context: android.content.Context): ImageLoader {
+        val activityManager = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val memoryInfo = ActivityManager.MemoryInfo()
+        activityManager.getMemoryInfo(memoryInfo)
+        val totalRamMb = memoryInfo.totalMem / (1024 * 1024)
+        val isLowRamDevice = totalRamMb in 1L..1536L
+
         val imageOkHttpClient by lazy {
             val imageDispatcher = okhttp3.Dispatcher().apply {
-                maxRequests = 48
-                maxRequestsPerHost = 24
+                maxRequests = if (isLowRamDevice) 16 else 48
+                maxRequestsPerHost = if (isLowRamDevice) 8 else 24
             }
             OkHttpClient.Builder()
                 .dispatcher(imageDispatcher)
@@ -229,7 +235,7 @@ class AuramoviesApplication : Application(), SingletonImageLoader.Factory {
             .precision(coil3.size.Precision.INEXACT)
             .allowHardware(false)
             .allowRgb565(imagePerformancePreferences.rgb565Enabled)
-            .bitmapFactoryMaxParallelism(6)
+            .bitmapFactoryMaxParallelism(if (isLowRamDevice) 2 else 6)
             .build()
     }
 }
