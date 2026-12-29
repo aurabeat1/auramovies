@@ -88,8 +88,12 @@ class AddonRepositoryImpl(
         private const val MANIFEST_CACHE_KEY = "manifests_v2"
         private const val LEGACY_MANIFEST_CACHE_KEY = "manifests"
         private const val MANIFEST_SUFFIX = "/manifest.json"
-        private const val MANIFEST_CACHE_TTL_MS = 6 * 60 * 60 * 1000L 
+        private const val MANIFEST_CACHE_TTL_MS = 6 * 60 * 60 * 1000L
+        private const val FAILED_MANIFEST_COOLDOWN_MS = 15 * 60 * 1000L
+        private const val MAX_CONCURRENT_MANIFEST_FETCHES = 2
     }
+
+    private val failedManifestUntil = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
     private val syncScope = CoroutineScope(SupervisorJob() + dispatcher)
     private var syncJob: Job? = null
@@ -192,7 +196,7 @@ class AddonRepositoryImpl(
             if (!isCacheStale()) return
             lastManifestRefreshAttemptTime = clock()
             manifestRefreshJob = syncScope.launch {
-                val manifestSemaphore = Semaphore(4)
+                val manifestSemaphore = Semaphore(MAX_CONCURRENT_MANIFEST_FETCHES)
                 val refreshed = urls.map { url ->
                     async {
                         manifestSemaphore.withPermit {
@@ -294,7 +298,7 @@ class AddonRepositoryImpl(
 
                 if (hasCacheMiss) {
                     val fresh = coroutineScope {
-                        val manifestSemaphore = Semaphore(4)
+                        val manifestSemaphore = Semaphore(MAX_CONCURRENT_MANIFEST_FETCHES)
                         urls.map { url ->
                             async {
                                 val canonical = canonicalizeUrl(url)
@@ -344,6 +348,11 @@ class AddonRepositoryImpl(
 
     override suspend fun fetchAddon(baseUrl: String): NetworkResult<Addon> {
         val cleanBaseUrl = canonicalizeUrl(baseUrl)
+        val now = clock()
+        val cooldownUntil = failedManifestUntil[cleanBaseUrl]
+        if (cooldownUntil != null && now < cooldownUntil) {
+            return NetworkResult.Error(message = "Skipped failed addon during cooldown")
+        }
         val queryStart = cleanBaseUrl.indexOf('?')
         val basePath = if (queryStart >= 0) cleanBaseUrl.substring(0, queryStart).trimEnd('/') else cleanBaseUrl
         val baseQuery = if (queryStart >= 0) cleanBaseUrl.substring(queryStart) else ""
@@ -351,6 +360,7 @@ class AddonRepositoryImpl(
 
         return when (val result = safeApiCall(context) { api.getManifest(manifestUrl) }) {
             is NetworkResult.Success -> {
+                failedManifestUntil.remove(cleanBaseUrl)
                 val addon = result.data.toDomain(cleanBaseUrl)
                 if (putCachedManifestIfChanged(cleanBaseUrl, addon)) {
                     Log.d(TAG, "Updated addon manifest cache url=$cleanBaseUrl version=${addon.version} configVersion=${addon.configVersion}")
@@ -358,6 +368,7 @@ class AddonRepositoryImpl(
                 NetworkResult.Success(addon)
             }
             is NetworkResult.Error -> {
+                failedManifestUntil[cleanBaseUrl] = clock() + FAILED_MANIFEST_COOLDOWN_MS
                 Log.w(TAG, "Failed to fetch addon manifest for url=$manifestUrl code=${result.code} message=${result.message}")
                 result
             }
@@ -367,6 +378,7 @@ class AddonRepositoryImpl(
 
     override suspend fun addAddon(url: String) {
         val cleanUrl = canonicalizeUrl(url)
+        failedManifestUntil.remove(cleanUrl)
         if (!preferences.addAddon(cleanUrl)) return
         triggerRemoteSync()
     }
