@@ -3,17 +3,60 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>AuraMovies - Watch your library, anywhere</title>
+    <title>AuraMovies — Open Source Movie &amp; TV Discovery App &amp; Media Player</title>
     <link rel="icon" type="image/jpeg" href="/auramovies-logo.jpg" />
     <link rel="apple-touch-icon" href="/auramovies-logo.jpg" />
-    <meta property="og:title" content="AuraMovies - Watch your library, anywhere" />
-    <meta property="og:image" content="/auramovies-banner.jpg" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:image" content="/auramovies-banner.jpg" />
+    <link rel="canonical" href="https://auramovies-umber.vercel.app/" />
+    <meta name="robots" content="index, follow" />
+    <meta name="theme-color" content="#07080b" />
+    <meta name="author" content="AuraMovies" />
     <meta
       name="description"
-      content="AuraMovies is an open-source media client that brings your library, profiles, watch progress, rich details, and playback together across every screen."
+      content="AuraMovies is an open-source movie and TV discovery app and media player built with Kotlin Multiplatform, Compose, ExoPlayer, and libmpv for Android, Android TV, iOS, Desktop, LG webOS, and Web."
     />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="AuraMovies" />
+    <meta property="og:url" content="https://auramovies-umber.vercel.app/" />
+    <meta property="og:title" content="AuraMovies — Open Source Movie &amp; TV Discovery App &amp; Media Player" />
+    <meta
+      property="og:description"
+      content="AuraMovies brings your media library, TMDB discovery, profiles, watch progress, addons, and 4K HDR playback together across Android, Android TV, iOS, Desktop, LG webOS, and Web."
+    />
+    <meta property="og:image" content="https://auramovies-umber.vercel.app/auramovies-banner.jpg" />
+    <meta property="og:image:alt" content="AuraMovies open-source media player banner" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="AuraMovies — Open Source Movie &amp; TV Discovery App" />
+    <meta
+      name="twitter:description"
+      content="Open-source movie and TV streaming discovery app and player for Android, Android TV, iOS, Desktop, LG webOS, and Web."
+    />
+    <meta name="twitter:image" content="https://auramovies-umber.vercel.app/auramovies-banner.jpg" />
+    <meta name="twitter:image:alt" content="AuraMovies banner" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "AuraMovies",
+        "alternateName": "Aura Movies",
+        "url": "https://auramovies-umber.vercel.app/",
+        "downloadUrl": "https://github.com/aurabeat1/auramovies/releases",
+        "codeRepository": "https://github.com/aurabeat1/auramovies",
+        "sameAs": [
+          "https://github.com/aurabeat1/auramovies",
+          "https://github.com/aurabeat1/auramovies/releases"
+        ],
+        "applicationCategory": "MultimediaApplication",
+        "operatingSystem": "Android, Android TV, iOS, Windows, macOS, Linux, LG webOS, Web",
+        "license": "https://github.com/aurabeat1/auramovies/blob/main/LICENSE",
+        "description": "AuraMovies is an open-source movie and TV discovery app and cross-platform media player powered by ExoPlayer (Media3), libmpv/MPVKit, and HLS.js.",
+        "image": "https://auramovies-umber.vercel.app/auramovies-banner.jpg",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        }
+      }
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -23,6 +66,19 @@
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <main>
+        <h1>AuraMovies — Open Source Movie &amp; TV Discovery App</h1>
+        <p>
+          AuraMovies is a cross-platform, open-source media player and movie/TV discovery client for
+          Android, Android TV, Fire TV, iOS, Windows, macOS, Linux, LG webOS TV, and the Web.
+        </p>
+        <p>
+          Official GitHub Repository:
+          <a href="https://github.com/aurabeat1/auramovies">https://github.com/aurabeat1/auramovies</a>
+        </p>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

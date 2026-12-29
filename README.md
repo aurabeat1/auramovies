@@ -4,11 +4,13 @@
 
 <img src="auramovies-logo.png" alt="Aura Movies app icon" width="180" />
 
-# Aura Movies
+# AuraMovies (Aura Movies)
 
-### Unified Cross-Platform Streaming & Media Player
+### Official AuraMovies GitHub Repository — Open Source Movie and TV Discovery App
 
-*A performance-tuned, rebranded fork uniting the **Nuvio** ecosystem across Mobile, TV, Desktop, LG webOS, and Web.*
+*The **AuraMovies Open Source Project** unites cross-platform movie and TV discovery, TMDB metadata, addons, and 4K HDR playback across **AuraMovies Android and iOS**, Android TV / Fire TV, Desktop, LG webOS, and Web.*
+
+**Official Website:** https://auramovies-umber.vercel.app/ · **GitHub:** https://github.com/aurabeat1/auramovies
 
 <br/>
 
