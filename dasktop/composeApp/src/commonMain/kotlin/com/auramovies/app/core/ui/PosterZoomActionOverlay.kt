@@ -321,12 +321,12 @@ fun AuramoviesPosterZoomActionOverlay(
             modifier = Modifier
                 .fillMaxSize()
                 .hazeEffect(state = hazeState) {
-                    blurRadius = 36.dp
-                    inputScale = HazeInputScale.Auto
+                    blurRadius = 14.dp
+                    inputScale = HazeInputScale.Fixed(0.25f)
                     noiseFactor = 0f
                     blurredEdgeTreatment = BlurredEdgeTreatment.Rectangle
                     clipToAreasBounds = false
-                    expandLayerBounds = true
+                    expandLayerBounds = false
                     alpha = scrim.value.coerceIn(0f, 1f)
                 },
         )

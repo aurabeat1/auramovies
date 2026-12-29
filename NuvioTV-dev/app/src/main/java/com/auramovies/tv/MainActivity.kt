@@ -2501,8 +2501,9 @@ private fun CollapsedSidebarPill(
                 .then(
                     if (blurEnabled && hazeState != null) {
                         Modifier.hazeEffect(state = hazeState) {
-                            blurRadius = 24.dp
-                            inputScale = HazeInputScale.Fixed(0.66f)
+                            blurRadius = 12.dp
+                            inputScale = HazeInputScale.Fixed(0.25f)
+                            noiseFactor = 0f
                         }
                     } else {
                         Modifier
