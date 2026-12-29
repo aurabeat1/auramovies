@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import AuthPage, { type AuthMode } from './AuthPage';
 import AuraWebPage from './AuraWebPage';
+import FeaturesShowcase from './FeaturesShowcase';
 import LinkDevicePage from './LinkDevicePage';
 import WatchPage from './WatchPage';
 import type { User } from '@supabase/supabase-js';
@@ -229,6 +230,26 @@ export default function App() {
               AuraWeb
             </a>
             <a
+              href="/#features"
+              className="am-nav-link"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate('#features');
+              }}
+            >
+              Features
+            </a>
+            <a
+              href="/#tour"
+              className="am-nav-link"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate('#tour');
+              }}
+            >
+              Tour
+            </a>
+            <a
               href="/#supporters"
               className="am-nav-link"
               onClick={(e) => {
@@ -407,6 +428,9 @@ export default function App() {
             </div>
           </div>
         </section>
+
+        {/* Interactive Product Tour & 01–07 Feature Showcase */}
+        <FeaturesShowcase />
 
         {/* Pick your screen */}
         <section id="get" className="am-light am-section">

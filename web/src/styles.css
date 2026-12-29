@@ -2153,3 +2153,293 @@ body {
     width: 100%;
   }
 }
+
+/* ===== amdl.dev-inspired Product Tour & 01–07 Feature Showcase ===== */
+.amdl-tour-section,
+.amdl-features-section {
+  border-top: 1px solid var(--am-line-soft);
+}
+
+.amdl-section-head {
+  max-width: 44rem;
+  margin-bottom: 2.25rem;
+}
+
+.amdl-eyebrow {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: var(--am-fg-quiet);
+  margin-bottom: 0.75rem;
+}
+
+.amdl-tour-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.amdl-tour-tab {
+  appearance: none;
+  border: 1px solid var(--am-line);
+  background: var(--am-panel);
+  color: var(--am-fg-muted);
+  border-radius: 999px;
+  padding: 0.55rem 1.05rem;
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 160ms ease, color 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+
+.amdl-tour-tab:hover {
+  color: var(--am-fg);
+  border-color: var(--am-fg);
+}
+
+.amdl-tour-tab.is-active {
+  background: var(--am-action);
+  color: var(--am-action-fg);
+  border-color: var(--am-action);
+}
+
+.amdl-tour-card {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.75rem;
+  padding: 1.75rem;
+  border-radius: 1.5rem;
+  border: 1px solid var(--am-line);
+  background: var(--am-panel);
+  box-shadow: var(--am-shadow-lift);
+}
+
+@media (min-width: 860px) {
+  .amdl-tour-card {
+    grid-template-columns: 1.45fr 1fr;
+    align-items: center;
+    padding: 2.5rem;
+    gap: 2.5rem;
+  }
+}
+
+.amdl-tour-kicker {
+  display: inline-block;
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  color: var(--am-fg-quiet);
+  margin-bottom: 0.65rem;
+}
+
+.amdl-tour-title {
+  margin: 0 0 0.85rem;
+  font-size: clamp(1.45rem, 2.6vw, 2rem);
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  color: var(--am-fg);
+}
+
+.amdl-tour-summary {
+  margin: 0 0 1.25rem;
+  font-size: 0.98rem;
+  line-height: 1.65;
+  color: var(--am-fg-muted);
+}
+
+.amdl-spec-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.amdl-spec-pill {
+  font-size: 0.74rem;
+  padding: 0.35rem 0.7rem;
+  border-radius: 0.55rem;
+  border: 1px solid var(--am-line);
+  background: var(--am-panel-raised);
+  color: var(--am-fg);
+}
+
+.amdl-tour-metrics {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+}
+
+.amdl-metric {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 1.2rem;
+  border-radius: 1rem;
+  border: 1px solid var(--am-line-soft);
+  background: var(--am-panel-raised);
+}
+
+.amdl-metric-value {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--am-fg);
+}
+
+.amdl-metric-label {
+  font-size: 0.84rem;
+  color: var(--am-fg-muted);
+  text-align: right;
+}
+
+.amdl-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+}
+
+@media (min-width: 720px) {
+  .amdl-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem;
+  }
+}
+
+@media (min-width: 1120px) {
+  .amdl-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .amdl-grid .amdl-card:last-child {
+    grid-column: span 3;
+  }
+}
+
+.amdl-card {
+  display: flex;
+  flex-direction: column;
+  padding: 1.5rem;
+  border-radius: 1.25rem;
+  border: 1px solid var(--am-line);
+  background: var(--am-panel);
+  transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.amdl-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--am-fg);
+  box-shadow: var(--am-shadow-lift);
+}
+
+.amdl-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.amdl-card-num {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: var(--am-fg-quiet);
+}
+
+.amdl-card-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.65rem;
+  border: 1px solid var(--am-line-soft);
+  background: var(--am-panel-raised);
+  color: var(--am-fg);
+}
+
+.amdl-card-title {
+  margin: 0 0 0.5rem;
+  font-size: 1.18rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--am-fg);
+}
+
+.amdl-card-desc {
+  margin: 0 0 1rem;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--am-fg-muted);
+}
+
+.amdl-card-list {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: grid;
+  gap: 0.42rem;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--am-fg-muted);
+}
+
+@media (min-width: 1120px) {
+  .amdl-grid .amdl-card:last-child .amdl-card-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 2.5rem;
+  }
+}
+
+.amdl-credits-bar {
+  margin-top: 2rem;
+  padding: 1.75rem;
+  border-radius: 1.25rem;
+  border: 1px solid var(--am-line);
+  background: var(--am-panel-raised);
+}
+
+.amdl-credits-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.amdl-credits-title {
+  margin: 0;
+  font-size: 1.25rem;
+  letter-spacing: -0.02em;
+  color: var(--am-fg);
+}
+
+.amdl-credits-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.amdl-credit-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.48rem 0.85rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--am-line);
+  background: var(--am-panel);
+  color: var(--am-fg);
+  text-decoration: none;
+  font-size: 0.83rem;
+  transition: border-color 150ms ease, transform 150ms ease;
+}
+
+.amdl-credit-pill:hover {
+  border-color: var(--am-fg);
+  transform: translateY(-1px);
+}
+
+.amdl-credit-pill span {
+  color: var(--am-fg-quiet);
+  font-size: 0.76rem;
+}
