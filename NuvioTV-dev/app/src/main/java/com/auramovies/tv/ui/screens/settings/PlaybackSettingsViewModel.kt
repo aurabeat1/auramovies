@@ -10,6 +10,7 @@ import com.auramovies.tv.data.local.LibassRenderMode
 import com.auramovies.tv.data.local.InternalPlayerEngine
 import com.auramovies.tv.data.local.DownmixLfeLevel
 import com.auramovies.tv.data.local.NightMode
+import com.auramovies.tv.data.local.SpatialAudioEngine
 import com.auramovies.tv.data.local.Dv7HandlingMode
 import com.auramovies.tv.data.local.PlayerSettings
 import com.auramovies.tv.data.local.PlayerSettingsDataStore
@@ -162,6 +163,10 @@ class PlaybackSettingsViewModel @Inject constructor(
 
     suspend fun setNightMode(mode: NightMode) {
         playerSettingsDataStore.setNightMode(mode)
+    }
+
+    suspend fun setSpatialAudioEngine(engine: SpatialAudioEngine) {
+        playerSettingsDataStore.setSpatialAudioEngine(engine)
     }
 
     suspend fun setRememberAudioDelayPerDevice(enabled: Boolean) {
