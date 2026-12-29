@@ -18,6 +18,7 @@ import com.auramovies.app.features.player.AvailableLanguageOptions
 import com.auramovies.app.features.player.IosAudioOutputMode
 import com.auramovies.app.features.player.NightMode
 import com.auramovies.app.features.player.PlayerSettingsRepository
+import com.auramovies.app.features.player.SpatialAudioEngine
 import com.auramovies.app.features.player.effectiveDownmixEnabled
 import com.auramovies.app.features.player.languageLabelForCode
 import com.auramovies.app.isDesktop
@@ -36,6 +37,7 @@ internal fun PlaybackAudioSettings(
     var showIosAudioOutputDialog by remember { mutableStateOf(false) }
     var showDownmixChannelsDialog by remember { mutableStateOf(false) }
     var showNightModeDialog by remember { mutableStateOf(false) }
+    var showSpatialAudioEngineDialog by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(if (isTablet) 18.dp else 12.dp)) {
         SettingsSection(
             title = stringResource(Res.string.settings_playback_page_audio),
@@ -151,6 +153,21 @@ internal fun PlaybackAudioSettings(
                 }
             }
         }
+
+        SettingsSection(
+            title = "Spatial Audio Engine",
+            isTablet = isTablet,
+        ) {
+            SettingsGroup(isTablet = isTablet) {
+                SettingsNavigationRow(
+                    title = "Audio Engine",
+                    description = settings.spatialAudioEngine.displayLabel,
+                    enabled = !settings.externalPlayerEnabled,
+                    isTablet = isTablet,
+                    onClick = { showSpatialAudioEngineDialog = true },
+                )
+            }
+        }
     }
 
     if (showDownmixChannelsDialog) {
@@ -246,6 +263,31 @@ internal fun PlaybackAudioSettings(
                 showIosAudioOutputDialog = false
             },
             onDismiss = { showIosAudioOutputDialog = false },
+        )
+    }
+
+    if (showSpatialAudioEngineDialog) {
+        SettingsChoiceDialog(
+            title = "Spatial Audio Engine",
+            options = SpatialAudioEngine.entries,
+            selected = settings.spatialAudioEngine,
+            label = { it.displayLabel },
+            description = { engine ->
+                when (engine) {
+                    SpatialAudioEngine.STANDARD -> "Built-in libmpv decoding and passthrough (recommended)."
+                    SpatialAudioEngine.OPEN_JOC -> "E-AC-3 JOC Dolby Atmos object & binaural renderer (chyinan/OpenJOC v0.23.0 — prebuilt Win/Mac/Linux mpv runtime)."
+                    SpatialAudioEngine.AETHER -> if (isIos) {
+                        "Native Apple VideoToolbox + AVPlayer Atmos, TrueHD & DTS:X engine."
+                    } else {
+                        "Apple platforms only (iOS, macOS, tvOS, visionOS)."
+                    }
+                }
+            },
+            onSelect = { engine ->
+                PlayerSettingsRepository.setSpatialAudioEngine(engine)
+                showSpatialAudioEngineDialog = false
+            },
+            onDismiss = { showSpatialAudioEngineDialog = false },
         )
     }
 }

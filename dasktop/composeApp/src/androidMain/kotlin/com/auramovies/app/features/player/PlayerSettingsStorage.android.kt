@@ -71,6 +71,7 @@ actual object PlayerSettingsStorage {
     private const val maintainOriginalAudioOnDownmixKey = "maintain_original_audio_on_downmix"
     private const val centerMixLevelDbKey = "center_mix_level_db"
     private const val nightModeKey = "night_mode"
+    private const val spatialAudioEngineKey = "spatial_audio_engine"
     private const val decoderPriorityKey = "decoder_priority"
     private const val mapDV7ToHevcKey = "map_dv7_to_hevc"
     private const val tunnelingEnabledKey = "tunneling_enabled"
@@ -1006,6 +1007,16 @@ actual object PlayerSettingsStorage {
         preferences
             ?.edit()
             ?.putString(ProfileScopedKey.of(nightModeKey), value)
+            ?.apply()
+    }
+
+    actual fun loadSpatialAudioEngine(): String? =
+        preferences?.getString(ProfileScopedKey.of(spatialAudioEngineKey), null)
+
+    actual fun saveSpatialAudioEngine(value: String) {
+        preferences
+            ?.edit()
+            ?.putString(ProfileScopedKey.of(spatialAudioEngineKey), value)
             ?.apply()
     }
 

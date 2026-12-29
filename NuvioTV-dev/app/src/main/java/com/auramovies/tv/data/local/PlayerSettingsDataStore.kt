@@ -324,6 +324,21 @@ enum class NightMode(val settingValue: String) {
     }
 }
 
+enum class SpatialAudioEngine(
+    val settingValue: String,
+    val displayLabel: String
+) {
+    STANDARD("standard", "Standard (Default)"),
+    OPEN_JOC("openjoc", "OpenJOC (Atmos Spatial)"),
+    AETHER("aether", "AetherEngine (Apple)");
+
+    companion object {
+        fun fromSettingValue(value: String?): SpatialAudioEngine {
+            return entries.firstOrNull { it.settingValue.equals(value, ignoreCase = true) } ?: STANDARD
+        }
+    }
+}
+
 /**
  * Data class representing player settings
  */
@@ -348,6 +363,7 @@ data class PlayerSettings(
     val forceOpticalPassthrough: Boolean = false,
     val skipSilence: Boolean = false,
     val nightMode: NightMode = NightMode.OFF,
+    val spatialAudioEngine: SpatialAudioEngine = SpatialAudioEngine.STANDARD,
     val audioAmplificationDb: Int = 0,
     val centerMixLevelDb: Int = 0,
     val persistAudioAmplification: Boolean = false,
@@ -704,6 +720,7 @@ class PlayerSettingsDataStore @Inject constructor(
     private val forceOpticalPassthroughKey = booleanPreferencesKey("force_optical_passthrough")
     private val skipSilenceKey = booleanPreferencesKey("skip_silence")
     private val nightModeKey = stringPreferencesKey("night_mode")
+    private val spatialAudioEngineKey = stringPreferencesKey("spatial_audio_engine")
     private val audioAmplificationDbKey = intPreferencesKey("audio_amplification_db")
     private val centerMixLevelDbKey = intPreferencesKey("center_mix_level_db")
     private val persistAudioAmplificationKey = booleanPreferencesKey("persist_audio_amplification")
@@ -1114,6 +1131,7 @@ class PlayerSettingsDataStore @Inject constructor(
                 forceOpticalPassthrough = prefs[forceOpticalPassthroughKey] ?: false,
                 skipSilence = prefs[skipSilenceKey] ?: false,
                 nightMode = NightMode.fromSettingValue(prefs[nightModeKey]),
+                spatialAudioEngine = SpatialAudioEngine.fromSettingValue(prefs[spatialAudioEngineKey]),
                 audioAmplificationDb = (prefs[audioAmplificationDbKey] ?: 0).coerceIn(
                     AUDIO_AMPLIFICATION_DB_MIN,
                     AUDIO_AMPLIFICATION_DB_MAX
@@ -1421,6 +1439,12 @@ class PlayerSettingsDataStore @Inject constructor(
     suspend fun setNightMode(mode: NightMode) {
         store().edit { prefs ->
             prefs[nightModeKey] = mode.settingValue
+        }
+    }
+
+    suspend fun setSpatialAudioEngine(engine: SpatialAudioEngine) {
+        store().edit { prefs ->
+            prefs[spatialAudioEngineKey] = engine.settingValue
         }
     }
 

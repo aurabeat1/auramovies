@@ -11,6 +11,7 @@ import com.auramovies.tv.data.local.DownmixLfeLevel
 import com.auramovies.tv.data.local.NightMode
 import com.auramovies.tv.data.local.PlayerPreference
 import com.auramovies.tv.data.local.PlayerSettings
+import com.auramovies.tv.data.local.SpatialAudioEngine
 import com.auramovies.tv.data.local.displayName
 
 @Composable
@@ -62,6 +63,14 @@ internal fun PlaybackAudioSection(
         checked = settings.rememberAudioDelayPerDevice,
         onToggle = { onUpdate { setRememberAudioDelayPerDevice(!settings.rememberAudioDelayPerDevice) } },
         enabled = enabled
+    )
+
+    SettingsActionRow(
+        title = "Spatial Audio Engine",
+        subtitle = "Standard, OpenJOC (Atmos) or AetherEngine (Apple)",
+        value = settings.spatialAudioEngine.displayLabel,
+        enabled = enabled,
+        onClick = { onOpenDialog(PlaybackDialog.SPATIAL_AUDIO_ENGINE) }
     )
 
     if (!isExoEngine) return
@@ -216,6 +225,29 @@ internal fun AudioSettingsDialogs(
                 onDismiss()
             },
             onDismiss = onDismiss
+        )
+        PlaybackDialog.SPATIAL_AUDIO_ENGINE -> SettingsSingleChoiceDialog(
+            title = "Spatial Audio Engine",
+            subtitle = "OpenJOC requires native Rust/FFmpeg ABI build; AetherEngine is Apple platforms only.",
+            options = SpatialAudioEngine.entries.map { engine ->
+                SettingsPickerOption(
+                    value = engine,
+                    title = engine.displayLabel,
+                    description = when (engine) {
+                        SpatialAudioEngine.STANDARD -> "Built-in decoding and passthrough (recommended)."
+                        SpatialAudioEngine.OPEN_JOC -> "E-AC-3 JOC Dolby Atmos object decoder (requires custom native build)."
+                        SpatialAudioEngine.AETHER -> "Apple platforms only (iOS, macOS, tvOS, visionOS)."
+                    }
+                )
+            },
+            selectedValue = settings.spatialAudioEngine,
+            onOptionSelected = { engine ->
+                onUpdate { setSpatialAudioEngine(engine) }
+                onDismiss()
+            },
+            onDismiss = onDismiss,
+            width = 520.dp,
+            maxHeight = 360.dp
         )
         PlaybackDialog.DECODER_PRIORITY -> DecoderPriorityDialog(
             selectedPriority = settings.decoderPriority,

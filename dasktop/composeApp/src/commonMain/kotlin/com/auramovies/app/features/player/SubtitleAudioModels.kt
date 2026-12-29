@@ -113,6 +113,21 @@ enum class NightMode(val settingValue: String) {
     }
 }
 
+/** Spatial/object audio engine preference across platforms. */
+enum class SpatialAudioEngine(
+    val settingValue: String,
+    val displayLabel: String,
+) {
+    STANDARD("standard", "Standard (Default)"),
+    OPEN_JOC("openjoc", "OpenJOC (Atmos Spatial)"),
+    AETHER("aether", "AetherEngine (Apple)");
+
+    companion object {
+        fun fromSettingValue(value: String?): SpatialAudioEngine =
+            entries.firstOrNull { it.settingValue.equals(value, ignoreCase = true) } ?: STANDARD
+    }
+}
+
 /** The downmix setting only works through the app's FFmpeg audio decoder ("Prefer app decoders"). */
 val PlayerSettingsUiState.effectiveDownmixEnabled: Boolean
     get() = downmixEnabled && decoderPriority == 2

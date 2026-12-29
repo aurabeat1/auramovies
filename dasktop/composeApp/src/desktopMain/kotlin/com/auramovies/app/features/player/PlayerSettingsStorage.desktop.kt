@@ -84,6 +84,7 @@ internal actual object PlayerSettingsStorage {
     private const val maintainOriginalAudioOnDownmixKey = "maintain_original_audio_on_downmix"
     private const val centerMixLevelDbKey = "center_mix_level_db"
     private const val nightModeKey = "night_mode"
+    private const val spatialAudioEngineKey = "spatial_audio_engine"
     private const val decoderPriorityKey = "decoder_priority"
     private const val mapDV7ToHevcKey = "map_dv7_to_hevc"
     private const val tunnelingEnabledKey = "tunneling_enabled"
@@ -381,6 +382,8 @@ internal actual object PlayerSettingsStorage {
     actual fun saveCenterMixLevelDb(db: Int) = saveInt(centerMixLevelDbKey, db)
     actual fun loadNightMode(): String? = loadString(nightModeKey)
     actual fun saveNightMode(value: String) = saveString(nightModeKey, value)
+    actual fun loadSpatialAudioEngine(): String? = loadString(spatialAudioEngineKey)
+    actual fun saveSpatialAudioEngine(value: String) = saveString(spatialAudioEngineKey, value)
     actual fun loadDecoderPriority(): Int? = loadInt(decoderPriorityKey)
     actual fun saveDecoderPriority(priority: Int) = saveInt(decoderPriorityKey, priority)
     actual fun loadMapDV7ToHevc(): Boolean? = loadBoolean(mapDV7ToHevcKey)

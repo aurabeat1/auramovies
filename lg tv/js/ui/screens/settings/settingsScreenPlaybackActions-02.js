@@ -76,6 +76,21 @@ export function registerPlaybackActionsPart02(model) {
       }
     });
   });
+  this.actionMap.set("playback:spatialAudioEngine", () => {
+    this.openOptionDialog({
+      title: "Spatial Audio Engine",
+      options: [
+        { id: "standard", label: "Standard (Default)", description: "Native TV audio output / AVPlay (recommended)." },
+        { id: "openjoc", label: "OpenJOC (Atmos Spatial)", description: "E-AC-3 JOC decoder (not supported natively on webOS TV)." },
+        { id: "aether", label: "AetherEngine (Apple)", description: "Apple platforms only (iOS, macOS, tvOS, visionOS)." }
+      ],
+      selectedId: PlayerSettingsStore.get().spatialAudioEngine || "standard",
+      returnFocusKey: "playback:spatialAudioEngine",
+      onSelect: (option) => {
+        PlayerSettingsStore.set({ spatialAudioEngine: option.id });
+      }
+    });
+  });
   this.actionMap.set("playback:useForcedSubtitles", () => {
     const currentSettings = PlayerSettingsStore.get();
     PlayerSettingsStore.set({

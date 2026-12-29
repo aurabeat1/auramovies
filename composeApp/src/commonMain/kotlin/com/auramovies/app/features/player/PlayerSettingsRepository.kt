@@ -74,6 +74,7 @@ data class PlayerSettingsUiState(
     val maintainOriginalAudioOnDownmix: Boolean = true,
     val centerMixLevelDb: Int = 0,
     val nightMode: NightMode = NightMode.OFF,
+    val spatialAudioEngine: SpatialAudioEngine = SpatialAudioEngine.STANDARD,
     val decoderPriority: Int = 1,
     val mapDV7ToHevc: Boolean = false,
     val tunnelingEnabled: Boolean = false,
@@ -197,6 +198,7 @@ object PlayerSettingsRepository {
     private var maintainOriginalAudioOnDownmix = true
     private var centerMixLevelDb = 0
     private var nightMode = NightMode.OFF
+    private var spatialAudioEngine = SpatialAudioEngine.STANDARD
     private var decoderPriority = 1
     private var mapDV7ToHevc = false
     private var tunnelingEnabled = false
@@ -307,6 +309,7 @@ object PlayerSettingsRepository {
         maintainOriginalAudioOnDownmix = true
         centerMixLevelDb = 0
         nightMode = NightMode.OFF
+        spatialAudioEngine = SpatialAudioEngine.STANDARD
         decoderPriority = 1
         mapDV7ToHevc = false
         tunnelingEnabled = false
@@ -454,6 +457,7 @@ object PlayerSettingsRepository {
         centerMixLevelDb = (PlayerSettingsStorage.loadCenterMixLevelDb() ?: 0)
             .coerceIn(CENTER_MIX_LEVEL_MIN_DB, CENTER_MIX_LEVEL_MAX_DB)
         nightMode = NightMode.fromSettingValue(PlayerSettingsStorage.loadNightMode())
+        spatialAudioEngine = SpatialAudioEngine.fromSettingValue(PlayerSettingsStorage.loadSpatialAudioEngine())
         decoderPriority = PlayerSettingsStorage.loadDecoderPriority() ?: 1
         mapDV7ToHevc = PlayerSettingsStorage.loadMapDV7ToHevc() ?: false
         tunnelingEnabled = PlayerSettingsStorage.loadTunnelingEnabled() ?: false
@@ -942,6 +946,14 @@ object PlayerSettingsRepository {
         nightMode = mode
         publish()
         PlayerSettingsStorage.saveNightMode(mode.settingValue)
+    }
+
+    fun setSpatialAudioEngine(engine: SpatialAudioEngine) {
+        ensureLoaded()
+        if (spatialAudioEngine == engine) return
+        spatialAudioEngine = engine
+        publish()
+        PlayerSettingsStorage.saveSpatialAudioEngine(engine.settingValue)
     }
 
     fun setDecoderPriority(priority: Int) {
@@ -1538,6 +1550,7 @@ object PlayerSettingsRepository {
             maintainOriginalAudioOnDownmix = maintainOriginalAudioOnDownmix,
             centerMixLevelDb = centerMixLevelDb,
             nightMode = nightMode,
+            spatialAudioEngine = spatialAudioEngine,
             decoderPriority = decoderPriority,
             mapDV7ToHevc = mapDV7ToHevc,
             tunnelingEnabled = tunnelingEnabled,
