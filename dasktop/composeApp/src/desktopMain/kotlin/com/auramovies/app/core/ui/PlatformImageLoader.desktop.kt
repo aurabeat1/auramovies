@@ -44,12 +44,13 @@ private val DesktopImageOkHttpClient: OkHttpClient by lazy {
         .dispatcher(
             Dispatcher().apply {
                 maxRequests = 64
-                maxRequestsPerHost = 16
+                maxRequestsPerHost = 24
             },
         )
         .connectionPool(ConnectionPool(16, 5, TimeUnit.MINUTES))
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
+        .connectTimeout(5, TimeUnit.SECONDS)
+        .readTimeout(8, TimeUnit.SECONDS)
+        .callTimeout(12, TimeUnit.SECONDS)
         .writeTimeout(10, TimeUnit.SECONDS)
         .build()
 }

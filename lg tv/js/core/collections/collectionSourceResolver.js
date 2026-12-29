@@ -196,7 +196,7 @@ export const collectionSourceResolver = {
         id: Number(result?.id),
         name: String(result?.name || "").trim(),
         posterUrl:
-          tmdbImage(result?.poster_path, "w500") || tmdbImage(result?.backdrop_path, "w780")
+          tmdbImage(result?.poster_path, "w342") || tmdbImage(result?.backdrop_path, "w780")
       }))
       .filter((result) => Number(result.id) > 0 && result.name);
   },
@@ -220,7 +220,7 @@ export const collectionSourceResolver = {
         ? {
             title: String(payload.name || "").trim() || null,
             coverImageUrl:
-              tmdbImage(payload.poster_path, "w500") || tmdbImage(payload.backdrop_path, "w1280")
+              tmdbImage(payload.poster_path, "w342") || tmdbImage(payload.backdrop_path, "w1280")
           }
         : null;
     }

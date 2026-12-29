@@ -132,7 +132,8 @@ internal fun AppEnvironment(
     if (!platformProvidesImageLoader) {
         setSingletonImageLoaderFactory { context ->
             ImageLoader.Builder(context)
-                .crossfade(120)
+                .crossfade(false)
+                .precision(coil3.size.Precision.INEXACT)
                 .diskCachePolicy(CachePolicy.ENABLED)
                 .memoryCachePolicy(CachePolicy.ENABLED)
                 .components {
@@ -142,7 +143,7 @@ internal fun AppEnvironment(
                     add(SvgDecoder.Factory())
                     add(
                         coil3.network.ktor3.KtorNetworkFetcherFactory(
-                            cacheStrategy = { coil3.network.cachecontrol.CacheControlCacheStrategy() },
+                            cacheStrategy = { coil3.network.CacheStrategy.DEFAULT },
                         ),
                     )
                 }

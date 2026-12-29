@@ -17,7 +17,7 @@ export const TMDB_IMAGE_SIZES = {
   // Match Android TV: episode cards are wider than 300px on the TV layout.
   still: "w500",
   // Entity browse cards and logos follow the Android TMDB screen sizes.
-  entityPoster: "w500",
+  entityPoster: "w342",
   entityBackdrop: "w780",
   entityLogo: "w500"
 };

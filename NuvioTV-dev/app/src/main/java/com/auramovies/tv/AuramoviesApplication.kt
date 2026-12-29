@@ -141,8 +141,8 @@ class AuramoviesApplication : Application(), SingletonImageLoader.Factory {
     override fun newImageLoader(context: android.content.Context): ImageLoader {
         val imageOkHttpClient by lazy {
             val imageDispatcher = okhttp3.Dispatcher().apply {
-                maxRequests = 32
-                maxRequestsPerHost = 16
+                maxRequests = 48
+                maxRequestsPerHost = 24
             }
             OkHttpClient.Builder()
                 .dispatcher(imageDispatcher)
@@ -229,7 +229,7 @@ class AuramoviesApplication : Application(), SingletonImageLoader.Factory {
             .precision(coil3.size.Precision.INEXACT)
             .allowHardware(false)
             .allowRgb565(imagePerformancePreferences.rgb565Enabled)
-            .bitmapFactoryMaxParallelism(4)
+            .bitmapFactoryMaxParallelism(6)
             .build()
     }
 }
