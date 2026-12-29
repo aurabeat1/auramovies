@@ -158,7 +158,7 @@ object SearchRepository {
             val resultChannel = Channel<IndexedSearchResult>(Channel.UNLIMITED)
             val jobs = loaders.mapIndexed { index, load ->
                 launch {
-                    runCatching { load() }
+                    runCatching { kotlinx.coroutines.withTimeout(5_000L) { load() } }
                         .fold(
                             onSuccess = { section ->
                                 resultChannel.trySend(
@@ -487,7 +487,13 @@ object SearchRepository {
             it.ensureLoaded()
             it.patternForScreen(com.auramovies.app.core.poster.CustomPosterScreen.SEARCH)
         }
-        val items = page.items.withCustomPosterUrls(posterPattern)
+        val items = page.items.withCustomPosterUrls(posterPattern).map { item ->
+            if (item.poster.isNullOrBlank() && item.id.startsWith("tt", ignoreCase = true)) {
+                item.copy(poster = "https://images.metahub.space/poster/small/${item.id}/img")
+            } else {
+                item
+            }
+        }
         require(items.isNotEmpty()) {
             getString(Res.string.search_error_no_results_for_catalog, catalogName)
         }

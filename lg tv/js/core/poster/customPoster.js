@@ -147,9 +147,15 @@ export function customPosterForItem(
   if (!item) return item;
   // Keep every screen on the same source sizes as Home. The helpers are
   // idempotent and leave artwork from any other host byte-for-byte unchanged.
+  const rawId = String(item.imdbId || item.imdb_id || item.id || "").trim();
+  const posterOrFallback =
+    item.poster ||
+    (/^tt\d+/i.test(rawId)
+      ? `https://images.metahub.space/poster/small/${encodeURIComponent(rawId)}/img`
+      : item.poster);
   const normalizedItem = {
     ...item,
-    poster: tvCardSizedPoster(normalizeTmdbPosterUrl(item.poster)),
+    poster: tvCardSizedPoster(normalizeTmdbPosterUrl(posterOrFallback)),
     backdrop: normalizeTmdbBackdropUrl(item.backdrop),
     background: normalizeTmdbBackdropUrl(item.background),
     landscapePoster: normalizeTmdbBackdropUrl(item.landscapePoster),

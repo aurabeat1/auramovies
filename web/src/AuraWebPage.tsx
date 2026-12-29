@@ -400,7 +400,17 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
 
     const controller = new AbortController();
     let cancelled = false;
+    const resolvePosterUrl = (rawPoster: unknown, id: string): string | undefined => {
+      if (typeof rawPoster === 'string' && rawPoster.trim()) {
+        return rawPoster.trim().replace(/^http:\/\//i, 'https://');
+      }
+      if (/^tt\d+/i.test(id)) {
+        return `https://images.metahub.space/poster/small/${encodeURIComponent(id)}/img`;
+      }
+      return undefined;
+    };
     const timer = setTimeout(async () => {
+      const timeoutTimer = setTimeout(() => controller.abort(), 4000);
       setSearching(true);
       try {
         const [moviesRes, seriesRes] = await Promise.allSettled([
@@ -411,12 +421,14 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
             signal: controller.signal,
           }).then((r) => r.json()),
         ]);
+        clearTimeout(timeoutTimer);
         if (cancelled) return;
         const out: CatalogItem[] = [];
         if (moviesRes.status === 'fulfilled' && Array.isArray(moviesRes.value?.metas)) {
           moviesRes.value.metas.forEach((m: Record<string, unknown>, idx: number) => {
+            const id = String(m.id);
             out.push({
-              id: String(m.id),
+              id,
               title: String(m.name ?? 'Untitled'),
               year: String(m.releaseInfo ?? '').slice(0, 4) || '—',
               category: 'Movies',
@@ -425,7 +437,7 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
               quality: 'HD',
               description: String(m.description ?? 'Select Play to search your connected stream addons.'),
               gradient: CARD_GRADIENTS[idx % CARD_GRADIENTS.length],
-              poster: typeof m.poster === 'string' ? m.poster : undefined,
+              poster: resolvePosterUrl(m.poster, id),
               mediaType: 'movie',
               catalogBaseUrl: CINEMETA_BASE,
               license: 'Cinemeta',
@@ -434,8 +446,9 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
         }
         if (seriesRes.status === 'fulfilled' && Array.isArray(seriesRes.value?.metas)) {
           seriesRes.value.metas.forEach((m: Record<string, unknown>, idx: number) => {
+            const id = String(m.id);
             out.push({
-              id: String(m.id),
+              id,
               title: String(m.name ?? 'Untitled'),
               year: String(m.releaseInfo ?? '').slice(0, 4) || '—',
               category: 'Series',
@@ -444,7 +457,7 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
               quality: 'HD',
               description: String(m.description ?? 'Select an episode to search your connected stream addons.'),
               gradient: CARD_GRADIENTS[(idx + 2) % CARD_GRADIENTS.length],
-              poster: typeof m.poster === 'string' ? m.poster : undefined,
+              poster: resolvePosterUrl(m.poster, id),
               mediaType: 'series',
               catalogBaseUrl: CINEMETA_BASE,
               license: 'Cinemeta',
@@ -454,11 +467,12 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
         searchCacheRef.current.set(key, out);
         setSearchResults(out);
       } catch {
+        clearTimeout(timeoutTimer);
         if (!cancelled) setSearchResults([]);
       } finally {
         if (!cancelled) setSearching(false);
       }
-    }, 120);
+    }, 80);
 
     return () => {
       cancelled = true;
@@ -721,19 +735,54 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
               <button
                 type="button"
                 className="am-web-poster"
-                style={{
-                  background: item.poster
-                    ? `linear-gradient(180deg, rgba(7,8,11,0.1) 0%, rgba(7,8,11,0.88) 100%), url(${item.poster}) center/cover no-repeat`
-                    : item.gradient,
-                }}
+                style={{ background: item.gradient }}
                 onClick={() => openItem(item)}
               >
-                <span className="am-web-badge mono">{item.category}</span>
-                <span className="am-web-rating mono">★ {item.rating}</span>
-                <div className="am-web-play-overlay">
+                {item.poster && (
+                  <img
+                    src={item.poster}
+                    alt={item.title}
+                    loading="lazy"
+                    decoding="async"
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'cover',
+                      zIndex: 0,
+                    }}
+                    onError={(e) => {
+                      const img = e.currentTarget;
+                      const fallbackUrl = /^tt\d+/i.test(item.id)
+                        ? `https://images.metahub.space/poster/small/${encodeURIComponent(item.id)}/img`
+                        : '';
+                      if (fallbackUrl && !img.dataset.fallbackTried && img.src !== fallbackUrl) {
+                        img.dataset.fallbackTried = '1';
+                        img.src = fallbackUrl;
+                      } else {
+                        img.style.display = 'none';
+                      }
+                    }}
+                  />
+                )}
+                {item.poster && (
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      background: 'linear-gradient(180deg, rgba(7,8,11,0.12) 0%, rgba(7,8,11,0.88) 100%)',
+                      zIndex: 0,
+                    }}
+                  />
+                )}
+                <span className="am-web-badge mono" style={{ zIndex: 1 }}>{item.category}</span>
+                <span className="am-web-rating mono" style={{ zIndex: 1 }}>★ {item.rating}</span>
+                <div className="am-web-play-overlay" style={{ zIndex: 2 }}>
                   <Play size={22} fill="currentColor" />
                 </div>
-                <div className="am-web-poster-text">
+                <div className="am-web-poster-text" style={{ position: 'relative', zIndex: 1 }}>
                   <span className="mono">{item.year}</span>
                   <strong>{item.title}</strong>
                 </div>

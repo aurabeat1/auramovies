@@ -45,6 +45,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 
 @HiltViewModel
@@ -103,15 +104,17 @@ class SearchViewModel @Inject constructor(
     private companion object {
         const val DISCOVER_INITIAL_LIMIT = 100
         const val DISCOVER_SHOW_MORE_BATCH = 50
-        const val SUGGESTION_DEBOUNCE_MS = 150L
+        const val SUGGESTION_DEBOUNCE_MS = 100L
 
         /**
          * Live search fires while typing, but each run fans out to every enabled addon catalog, so
          * it waits longer than the suggestion debounce to avoid a request storm per keystroke.
          */
-        const val LIVE_SEARCH_DEBOUNCE_MS = 350L
+        const val LIVE_SEARCH_DEBOUNCE_MS = 180L
 
         const val MAX_SUGGESTIONS = 8
+        const val SUGGESTION_TIMEOUT_MS = 3_000L
+        const val SEARCH_CATALOG_TIMEOUT_MS = 5_000L
         /** Splits titles and queries into words. */
         private val WORD_SEPARATOR = Regex("[^\\p{L}\\p{N}]+")
         const val MAX_RECENT_SEARCHES = 8
@@ -390,35 +393,37 @@ class SearchViewModel @Inject constructor(
             val suggestionJobs = searchTargets.mapIndexed { catalogIndex, (addon, catalog) ->
                 launch {
                     try {
-                        catalogRepository.getCatalog(
-                            addonBaseUrl = addon.baseUrl,
-                            addonId = addon.id,
-                            addonName = addon.displayName,
-                            catalogId = catalog.id,
-                            catalogName = catalog.name,
-                            type = catalog.apiType,
-                            skip = 0,
-                            skipStep = 100,
-                            extraArgs = mapOf("search" to query),
-                            supportsSkip = false,
-                            posterScreen = com.auramovies.tv.core.poster.CustomPosterScreen.SEARCH
-                        ).collect { result ->
-                            if (result is NetworkResult.Success && _uiState.value.query.trim() == query) {
-                                val names = result.data.items.map { it.name }
-                                val previous = namesByCatalog.put(catalogIndex, names)
-                                // Catalog results arrive independently and are merged, so a batch
-                                // whose titles all fail the filter ranks to nothing while the batch
-                                // holding the match is still in flight. Only the settle below may
-                                // empty the strip: an empty push tells the keyboard there are no
-                                // completions, and it does not always take them back when the next
-                                // batch lands.
-                                if (names != previous) {
-                                    val ranked = rankedSuggestions(
-                                        mergedCatalogNames(namesByCatalog, searchTargets.size),
-                                        queryLower
-                                    )
-                                    if (ranked.isNotEmpty()) {
-                                        _uiState.update { it.copy(suggestions = ranked) }
+                        withTimeoutOrNull(SUGGESTION_TIMEOUT_MS) {
+                            catalogRepository.getCatalog(
+                                addonBaseUrl = addon.baseUrl,
+                                addonId = addon.id,
+                                addonName = addon.displayName,
+                                catalogId = catalog.id,
+                                catalogName = catalog.name,
+                                type = catalog.apiType,
+                                skip = 0,
+                                skipStep = 100,
+                                extraArgs = mapOf("search" to query),
+                                supportsSkip = false,
+                                posterScreen = com.auramovies.tv.core.poster.CustomPosterScreen.SEARCH
+                            ).collect { result ->
+                                if (result is NetworkResult.Success && _uiState.value.query.trim() == query) {
+                                    val names = result.data.items.map { it.name }
+                                    val previous = namesByCatalog.put(catalogIndex, names)
+                                    // Catalog results arrive independently and are merged, so a batch
+                                    // whose titles all fail the filter ranks to nothing while the batch
+                                    // holding the match is still in flight. Only the settle below may
+                                    // empty the strip: an empty push tells the keyboard there are no
+                                    // completions, and it does not always take them back when the next
+                                    // batch lands.
+                                    if (names != previous) {
+                                        val ranked = rankedSuggestions(
+                                            mergedCatalogNames(namesByCatalog, searchTargets.size),
+                                            queryLower
+                                        )
+                                        if (ranked.isNotEmpty()) {
+                                            _uiState.update { it.copy(suggestions = ranked) }
+                                        }
                                     }
                                 }
                             }
@@ -734,45 +739,60 @@ class SearchViewModel @Inject constructor(
     ) {
         val supportsSkip = catalog.supportsExtra("skip")
         val skipStep = catalog.skipStep()
-        catalogRepository.getCatalog(
-            addonBaseUrl = addon.baseUrl,
-            addonId = addon.id,
-            addonName = addon.displayName,
-            catalogId = catalog.id,
-            catalogName = catalog.name,
-            type = catalog.apiType,
-            skip = 0,
-            skipStep = skipStep,
-            extraArgs = mapOf("search" to query),
-            supportsSkip = supportsSkip,
-            posterScreen = com.auramovies.tv.core.poster.CustomPosterScreen.SEARCH
-        ).collect { result ->
-            when (result) {
-                is NetworkResult.Success -> {
-                    if (!isCurrentSearch(generation, query)) return@collect
-                    val key = catalogKey(
-                        addonId = addon.id,
-                        addonBaseUrl = addon.baseUrl,
-                        type = catalog.apiType,
-                        catalogId = catalog.id
-                    )
-                    catalogsMap[key] = result.data
-                    pendingCatalogResponses = (pendingCatalogResponses - 1).coerceAtLeast(0)
-                    scheduleCatalogRowsUpdate()
-                }
-                is NetworkResult.Error -> {
-                    if (!isCurrentSearch(generation, query)) return@collect
-                    pendingCatalogResponses = (pendingCatalogResponses - 1).coerceAtLeast(0)
-                    // Ignore per-catalog errors unless we have nothing to show.
-                    if (catalogsMap.isEmpty()) {
-                        _uiState.update { it.copy(error = result.message ?: context.getString(com.auramovies.tv.R.string.search_error_failed)) }
+        val completed = withTimeoutOrNull(SEARCH_CATALOG_TIMEOUT_MS) {
+            catalogRepository.getCatalog(
+                addonBaseUrl = addon.baseUrl,
+                addonId = addon.id,
+                addonName = addon.displayName,
+                catalogId = catalog.id,
+                catalogName = catalog.name,
+                type = catalog.apiType,
+                skip = 0,
+                skipStep = skipStep,
+                extraArgs = mapOf("search" to query),
+                supportsSkip = supportsSkip,
+                posterScreen = com.auramovies.tv.core.poster.CustomPosterScreen.SEARCH
+            ).collect { result ->
+                when (result) {
+                    is NetworkResult.Success -> {
+                        if (!isCurrentSearch(generation, query)) return@collect
+                        val key = catalogKey(
+                            addonId = addon.id,
+                            addonBaseUrl = addon.baseUrl,
+                            type = catalog.apiType,
+                            catalogId = catalog.id
+                        )
+                        catalogsMap[key] = result.data.copy(items = result.data.items.withImdbPosterFallback())
+                        pendingCatalogResponses = (pendingCatalogResponses - 1).coerceAtLeast(0)
+                        scheduleCatalogRowsUpdate()
                     }
-                    scheduleCatalogRowsUpdate()
-                }
-                NetworkResult.Loading -> {
-                    // No-op; screen shows global loading when empty.
+                    is NetworkResult.Error -> {
+                        if (!isCurrentSearch(generation, query)) return@collect
+                        pendingCatalogResponses = (pendingCatalogResponses - 1).coerceAtLeast(0)
+                        // Ignore per-catalog errors unless we have nothing to show.
+                        if (catalogsMap.isEmpty()) {
+                            _uiState.update { it.copy(error = result.message ?: context.getString(com.auramovies.tv.R.string.search_error_failed)) }
+                        }
+                        scheduleCatalogRowsUpdate()
+                    }
+                    NetworkResult.Loading -> {
+                        // No-op; screen shows global loading when empty.
+                    }
                 }
             }
+            true
+        }
+        if (completed == null && isCurrentSearch(generation, query)) {
+            pendingCatalogResponses = (pendingCatalogResponses - 1).coerceAtLeast(0)
+            scheduleCatalogRowsUpdate()
+        }
+    }
+
+    private fun List<MetaPreview>.withImdbPosterFallback(): List<MetaPreview> = map { item ->
+        if (item.poster.isNullOrBlank() && item.id.startsWith("tt", ignoreCase = true) && item.id.length > 2 && item.id[2].isDigit()) {
+            item.copy(poster = "https://images.metahub.space/poster/small/${item.id}/img")
+        } else {
+            item
         }
     }
 
@@ -1104,7 +1124,7 @@ class SearchViewModel @Inject constructor(
                 if (_uiState.value.discoverLocation == DiscoverLocation.OFF) return@collect
                 when (result) {
                     is NetworkResult.Success -> {
-                        val incoming = result.data.items
+                        val incoming = result.data.items.withImdbPosterFallback()
                         val existing = if (reset) {
                             emptyList()
                         } else {
