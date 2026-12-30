@@ -157,11 +157,15 @@ export function GlassHeroCarousel({
   onWatch,
   onDetails,
   onActiveSlideChange,
+  heroBadge,
+  heroReason,
 }: {
   items: GlassMediaItem[];
   onWatch: (item: GlassMediaItem) => void;
   onDetails: (item: GlassMediaItem) => void;
   onActiveSlideChange?: (item: GlassMediaItem) => void;
+  heroBadge?: string;
+  heroReason?: string;
 }) {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -202,6 +206,18 @@ export function GlassHeroCarousel({
       <div className="ag-hero-scrim" />
       <div className="ag-hero-body">
         <div className="ag-meta-row">
+          {heroBadge && (
+            <span
+              className="ag-pill-badge"
+              style={{
+                background: 'rgba(var(--ag-dyn-1-rgb, 59, 102, 245), 0.34)',
+                borderColor: 'rgba(var(--ag-dyn-accent-rgb, 138, 168, 255), 0.55)',
+              }}
+            >
+              <Sparkles size={11} />
+              {heroBadge}
+            </span>
+          )}
           <span className="ag-pill-badge">{current.mediaType === 'series' ? 'TV Series' : 'Movie'}</span>
           {current.year && <span>{current.year}</span>}
           {current.rating && current.rating !== '—' && (
@@ -212,6 +228,11 @@ export function GlassHeroCarousel({
           )}
           {current.genres && current.genres.length > 0 && <span>{current.genres.slice(0, 3).join(' · ')}</span>}
         </div>
+        {heroReason && (
+          <div style={{ fontSize: '0.78rem', color: 'var(--ag-accent)', fontWeight: 600 }}>
+            {heroReason}
+          </div>
+        )}
         <h1 className="ag-hero-title">{current.title}</h1>
         {current.description && <p className="ag-hero-desc">{current.description}</p>}
         <div className="ag-btn-row">

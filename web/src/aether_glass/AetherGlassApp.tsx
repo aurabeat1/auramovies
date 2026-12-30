@@ -32,6 +32,23 @@ import {
   resolveCorsArtworkUrl,
   type DynamicPalette,
 } from './dynamicColor';
+import {
+  loadAllWatchHistory,
+  recordWatchHistory,
+  type WatchHistoryRecord,
+} from './historyStore';
+import {
+  fetchCatalogPage,
+  fetchItemMetadata,
+  GOOGLE_SEARCH_DISCOVERY_ACTIVE,
+  loadDailyDiscoverySnapshot,
+  type CatalogItemExtended,
+  type DiscoveryCacheSnapshot,
+} from './dailyDiscovery';
+import {
+  buildHomeRecommendationPlan,
+  type RecommendationCategory,
+} from './recommendationEngine';
 import './aetherGlass.css';
 
 type NavKey = 'home' | 'discover' | 'movies' | 'tv' | 'search' | 'watchlist' | 'plugins' | 'settings';
@@ -130,8 +147,12 @@ export default function AetherGlassApp({
 
   const [popularMovies, setPopularMovies] = useState<GlassMediaItem[]>([]);
   const [popularSeries, setPopularSeries] = useState<GlassMediaItem[]>([]);
-  const [topMovies, setTopMovies] = useState<GlassMediaItem[]>([]);
-  const [topSeries, setTopSeries] = useState<GlassMediaItem[]>([]);
+  const [discoverySnapshot, setDiscoverySnapshot] = useState<DiscoveryCacheSnapshot | null>(null);
+  const [watchHistory, setWatchHistory] = useState<WatchHistoryRecord[]>([]);
+  const [rowExtraItems, setRowExtraItems] = useState<Record<string, CatalogItemExtended[]>>({});
+  const [rowLoadingMore, setRowLoadingMore] = useState<Record<string, boolean>>({});
+  const [rowNextSkip, setRowNextSkip] = useState<Record<string, number>>({});
+  const [rowHasMore, setRowHasMore] = useState<Record<string, boolean>>({});
   const [loadingHome, setLoadingHome] = useState(true);
   const [moviesSkip, setMoviesSkip] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -264,31 +285,97 @@ export default function AetherGlassApp({
   useEffect(() => {
     let cancelled = false;
     setLoadingHome(true);
-    Promise.allSettled([
-      fetch(`${CINEMETA_BASE}/catalog/movie/top.json`).then((r) => r.json()),
-      fetch(`${CINEMETA_BASE}/catalog/series/top.json`).then((r) => r.json()),
-      fetch(`${CINEMETA_BASE}/catalog/movie/imdbRating.json`).then((r) => r.json()),
-      fetch(`${CINEMETA_BASE}/catalog/series/imdbRating.json`).then((r) => r.json()),
-    ]).then(([pm, ps, tm, ts]) => {
+    Promise.all([
+      loadAllWatchHistory(),
+      loadDailyDiscoverySnapshot(),
+    ]).then(([history, snapshot]) => {
       if (cancelled) return;
-      if (pm.status === 'fulfilled' && Array.isArray(pm.value?.metas)) {
-        setPopularMovies(pm.value.metas.slice(0, 36).map((m: Record<string, unknown>) => mapCinemeta(m, 'movie')));
-      }
-      if (ps.status === 'fulfilled' && Array.isArray(ps.value?.metas)) {
-        setPopularSeries(ps.value.metas.slice(0, 36).map((m: Record<string, unknown>) => mapCinemeta(m, 'series')));
-      }
-      if (tm.status === 'fulfilled' && Array.isArray(tm.value?.metas)) {
-        setTopMovies(tm.value.metas.slice(0, 30).map((m: Record<string, unknown>) => mapCinemeta(m, 'movie')));
-      }
-      if (ts.status === 'fulfilled' && Array.isArray(ts.value?.metas)) {
-        setTopSeries(ts.value.metas.slice(0, 30).map((m: Record<string, unknown>) => mapCinemeta(m, 'series')));
-      }
+      setWatchHistory(history);
+      setDiscoverySnapshot(snapshot);
+      setPopularMovies(snapshot.popularMovies);
+      setPopularSeries(snapshot.popularSeries);
       setLoadingHome(false);
     });
     return () => {
       cancelled = true;
     };
   }, []);
+
+  const homePlan = useMemo(() => {
+    if (!discoverySnapshot) return null;
+    return buildHomeRecommendationPlan(watchHistory, discoverySnapshot);
+  }, [watchHistory, discoverySnapshot]);
+
+  const loadMoreForCategory = async (category: RecommendationCategory) => {
+    const pg = category.pagination;
+    if (!pg) return;
+    if (rowLoadingMore[category.id] || rowHasMore[category.id] === false) return;
+    const skip = rowNextSkip[category.id] ?? pg.nextSkip;
+    setRowLoadingMore((prev) => ({ ...prev, [category.id]: true }));
+    try {
+      const nextItems = await fetchCatalogPage({
+        mediaType: pg.mediaType,
+        catalogId: pg.catalogId,
+        genre: pg.genre,
+        skip,
+      });
+      if (nextItems.length === 0) {
+        setRowHasMore((prev) => ({ ...prev, [category.id]: false }));
+      } else {
+        setRowExtraItems((prev) => {
+          const existing = prev[category.id] ?? [];
+          const seen = new Set([
+            ...category.items.map((i) => `${i.mediaType}:${i.id}`),
+            ...existing.map((i) => `${i.mediaType}:${i.id}`),
+          ]);
+          return {
+            ...prev,
+            [category.id]: [...existing, ...nextItems.filter((i) => !seen.has(`${i.mediaType}:${i.id}`))],
+          };
+        });
+        setRowNextSkip((prev) => ({ ...prev, [category.id]: skip + 100 }));
+        if (nextItems.length < 20) {
+          setRowHasMore((prev) => ({ ...prev, [category.id]: false }));
+        }
+      }
+    } catch {
+      // Keep existing valid items visible on transient error
+    } finally {
+      setRowLoadingMore((prev) => ({ ...prev, [category.id]: false }));
+    }
+  };
+
+  const handleRailScroll = (category: RecommendationCategory) => (e: React.UIEvent<HTMLDivElement>) => {
+    if (!category.pagination) return;
+    const el = e.currentTarget;
+    if (el.scrollWidth - el.scrollLeft - el.clientWidth < 320) {
+      void loadMoreForCategory(category);
+    }
+  };
+
+  const openItemWithHistory = async (item: GlassMediaItem) => {
+    setDetailsItem(item);
+    // Record interaction & enrich metadata in background for recommendations
+    void (async () => {
+      const rich = await fetchItemMetadata(item.mediaType, item.id);
+      await recordWatchHistory({
+        id: item.id,
+        mediaType: item.mediaType,
+        title: rich?.title || item.title,
+        year: rich?.year ?? item.year,
+        poster: rich?.poster ?? item.poster,
+        background: rich?.background ?? item.background,
+        genres: rich?.genres ?? item.genres ?? [],
+        cast: rich?.cast ?? [],
+        director: rich?.director,
+        description: rich?.description ?? item.description,
+        rating: rich?.rating ?? item.rating,
+        incrementWatchCount: false,
+      });
+      const updated = await loadAllWatchHistory();
+      setWatchHistory(updated);
+    })();
+  };
 
   useEffect(() => {
     if (!user || !supabase) {
@@ -529,16 +616,66 @@ export default function AetherGlassApp({
           {nav === 'home' && (
             <>
               <GlassHeroCarousel
-                items={heroItems}
+                items={homePlan?.hero ? [homePlan.hero.item, ...heroItems.filter((h) => h.id !== homePlan.hero!.item.id)] : heroItems}
+                heroBadge={homePlan?.hero?.badge}
+                heroReason={homePlan?.hero?.reason}
                 onWatch={openWatch}
-                onDetails={(it) => setDetailsItem(it)}
+                onDetails={(it) => void openItemWithHistory(it)}
                 onActiveSlideChange={(it) => setHeroActiveMedia(it)}
               />
-              {watchlist.length > 0 && renderRail('Watchlist', `${watchlist.length} saved`, watchlist, 'View all', () => setNav('watchlist'))}
-              {renderRail('01 — Popular Movies', 'Live from Cinemeta', popularMovies, 'Discover', () => setNav('discover'))}
-              {renderRail('02 — Popular TV Shows', 'Trending series', popularSeries, 'TV Shows', () => setNav('tv'))}
-              {renderRail('03 — Top Rated Movies', 'Highest rated films', topMovies, 'Movies', () => setNav('movies'))}
-              {renderRail('04 — Top Rated TV Shows', 'Critically acclaimed series', topSeries)}
+              {loadingHome && (!homePlan || homePlan.categories.length === 0) ? (
+                renderRail('Loading recommendations', 'Preparing your discovery feed', [])
+              ) : (
+                (homePlan?.categories ?? []).map((category) => {
+                  const extra = rowExtraItems[category.id] ?? [];
+                  const combined = [...category.items, ...extra];
+                  const loadingThisRow = Boolean(rowLoadingMore[category.id]);
+                  const hasMore = category.pagination && rowHasMore[category.id] !== false;
+                  return (
+                    <section key={category.id} className="ag-section">
+                      <GlassSectionHeader
+                        title={category.title}
+                        subtitle={category.reason}
+                        actionLabel={hasMore ? (loadingThisRow ? 'Loading…' : 'Load More') : undefined}
+                        onAction={hasMore ? () => void loadMoreForCategory(category) : undefined}
+                      />
+                      <div
+                        className="ag-rail"
+                        onScroll={handleRailScroll(category)}
+                        onKeyDown={handleCardCollectionKeyDown}
+                      >
+                        {combined.map((item) => (
+                          <div key={`${category.id}-${item.mediaType}-${item.id}`} className="ag-rail-card-wrap">
+                            <GlassMovieCard
+                              item={item}
+                              inWatchlist={watchlistIds.has(`${item.mediaType}:${item.id}`)}
+                              onOpen={(it) => void openItemWithHistory(it)}
+                              onToggleWatchlist={toggleWatchlist}
+                              onFocusMedia={handleFocusMedia}
+                              onBlurMedia={handleBlurMedia}
+                            />
+                            {category.type === 'upcoming' && (
+                              <div className="ag-upcoming-meta">
+                                {item.releaseDate ? `Theatrical: ${item.releaseDate}` : 'Theatrical TBA'} · {item.streamingStatus ?? 'Release date not announced'}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                        {loadingThisRow && (
+                          <div className="ag-skeleton" aria-label="Loading more titles" />
+                        )}
+                      </div>
+                    </section>
+                  );
+                })
+              )}
+              {discoverySnapshot && (
+                <div style={{ fontSize: '0.72rem', color: 'var(--ag-text-muted)', paddingTop: '0.5rem' }}>
+                  Mode: {homePlan?.mode === 'personalized' ? `Personalized Recommendations (${homePlan.historyCount} watched)` : 'Discovery Mode (start watching to personalize)'}
+                  {' · '}Last daily refresh: {discoverySnapshot.lastSuccessfulRefreshAt > 0 ? new Date(discoverySnapshot.lastSuccessfulRefreshAt).toLocaleString() : 'Pending'}
+                  {!GOOGLE_SEARCH_DISCOVERY_ACTIVE ? ' · Source: Cinemeta catalogs (no Google Search API key configured)' : ''}
+                </div>
+              )}
             </>
           )}
 

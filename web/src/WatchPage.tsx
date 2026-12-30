@@ -23,6 +23,7 @@ import {
   resolveCorsArtworkUrl,
   type DynamicPalette,
 } from './aether_glass/dynamicColor';
+import { recordWatchHistory } from './aether_glass/historyStore';
 import './aether_glass/aetherGlass.css';
 
 interface WatchPageProps {
@@ -125,6 +126,7 @@ export default function WatchPage({
   const [palette, setPalette] = useState<DynamicPalette>(DEFAULT_DYNAMIC_PALETTE);
   const [activeSubtitle, setActiveSubtitle] = useState<string>('');
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const lastHistorySaveRef = useRef(0);
 
   const progressKey = `am-prog-${mediaId}-${selectedEpId ?? 'movie'}`;
 
@@ -605,8 +607,30 @@ export default function WatchPage({
               className="am-web-video"
               onError={() => setPlayError(true)}
               onTimeUpdate={(e) => {
-                if (e.currentTarget.currentTime > 5) {
-                  localStorage.setItem(progressKey, String(Math.floor(e.currentTarget.currentTime)));
+                const current = e.currentTarget.currentTime;
+                const duration = Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0;
+                if (current > 5) {
+                  localStorage.setItem(progressKey, String(Math.floor(current)));
+                  const now = Date.now();
+                  if (now - lastHistorySaveRef.current > 15_000 && meta) {
+                    lastHistorySaveRef.current = now;
+                    void recordWatchHistory({
+                      id: mediaId,
+                      mediaType,
+                      title: meta.name,
+                      year: meta.year,
+                      poster: meta.poster,
+                      background: meta.background,
+                      genres: meta.genres,
+                      cast: meta.cast,
+                      description: meta.description,
+                      rating: meta.imdbRating,
+                      lastPositionSec: Math.floor(current),
+                      durationSec: Math.floor(duration),
+                      episodeId: selectedEpId ?? undefined,
+                      incrementWatchCount: false,
+                    });
+                  }
                 }
               }}
             >

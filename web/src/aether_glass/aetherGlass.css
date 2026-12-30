@@ -587,6 +587,20 @@
   scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
 }
 
+.ag-rail-card-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.ag-upcoming-meta {
+  font-size: 0.68rem;
+  line-height: 1.3;
+  color: var(--ag-accent);
+  opacity: 0.9;
+}
+
 .ag-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
