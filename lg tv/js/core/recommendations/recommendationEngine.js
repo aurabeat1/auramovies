@@ -101,6 +101,38 @@ export function buildTvRecommendationPlan(history = [], catalogRows = [], nowMs 
       items: recommended
     });
   }
+  // Surface Latest Releases and Upcoming (Theatrical / TBA) prominently from real catalog metadata
+  const releaseKey = (item) => {
+    const raw = String(item.released || "").slice(0, 10);
+    if (raw.length >= 4) return raw;
+    const yr = String(item.releaseInfo || "").slice(0, 4);
+    return /^\d{4}$/.test(yr) ? yr : "";
+  };
+  const dated = pool.filter((i) => releaseKey(i)).sort((a, b) => releaseKey(b).localeCompare(releaseKey(a)));
+  const latestYear = dated[0] ? releaseKey(dated[0]).slice(0, 4) : "";
+  if (latestYear) {
+    const latestItems = dated.filter((i) => releaseKey(i).startsWith(latestYear)).slice(0, 24);
+    if (latestItems.length > 0) {
+      outRows.push({
+        id: "latest-releases",
+        title: `Latest Releases (${latestYear})`,
+        type: "discovery",
+        items: latestItems
+      });
+    }
+    const upcomingTba = pool
+      .filter((i) => !i.released && String(i.releaseInfo || "").slice(0, 4) === latestYear)
+      .slice(0, 24);
+    if (upcomingTba.length > 0) {
+      outRows.push({
+        id: "upcoming-tba",
+        title: "Upcoming (Theatrical / TBA)",
+        type: "upcoming",
+        subtitle: "Date TBA · Streaming release date not announced",
+        items: upcomingTba
+      });
+    }
+  }
   for (const row of catalogRows) {
     if (Array.isArray(row?.items) && row.items.length > 0) outRows.push(row);
   }

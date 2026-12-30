@@ -59,6 +59,7 @@ import com.auramovies.app.aether_glass.components.AetherGlassLoadingRail
 import com.auramovies.app.aether_glass.components.AetherGlassMovieCard
 import com.auramovies.app.aether_glass.components.AetherGlassSectionHeader
 import com.auramovies.app.aether_glass.components.AetherGlassSurface
+import com.auramovies.app.aether_glass.recommendations.RecommendationEngine
 import com.auramovies.app.aether_glass.theme.AetherGlassColors
 import com.auramovies.app.aether_glass.theme.AetherGlassMaterial
 import com.auramovies.app.aether_glass.theme.AetherGlassMotion
@@ -110,13 +111,22 @@ fun AetherGlassHomeScreen(
         base.filter { it.items.isNotEmpty() }
     }
 
-    val heroItems = remember(homeState.heroItems, filteredSections, filterType) {
-        val raw = if (filterType == null && homeState.heroItems.isNotEmpty()) {
-            homeState.heroItems
+    val recommendationPlan = remember(progressState.entries, filteredSections, homeState.heroItems, filterType) {
+        val scopedHistory = if (filterType == null) {
+            progressState.entries
         } else {
-            filteredSections.flatMap { it.items }.distinctBy { "${it.type}:${it.id}" }
+            progressState.entries.filter { it.parentMetaType.equals(filterType, ignoreCase = true) }
         }
-        raw.filter { !it.banner.isNullOrBlank() || !it.poster.isNullOrBlank() || it.id.startsWith("tt", true) }
+        RecommendationEngine.buildPlan(
+            history = scopedHistory,
+            sections = filteredSections,
+            defaultHero = if (filterType == null) homeState.heroItems else emptyList(),
+        )
+    }
+
+    val heroItems = remember(recommendationPlan.heroItems) {
+        recommendationPlan.heroItems
+            .filter { !it.banner.isNullOrBlank() || !it.poster.isNullOrBlank() || it.id.startsWith("tt", true) }
             .take(8)
     }
 
@@ -227,20 +237,25 @@ fun AetherGlassHomeScreen(
             }
         }
 
-        if (filteredSections.isNotEmpty()) {
+        if (recommendationPlan.sections.isNotEmpty()) {
             items(
-                items = filteredSections,
-                key = { it.key },
+                items = recommendationPlan.sections,
+                key = { it.id },
             ) { section ->
                 val uniqueItems = remember(section.items) {
                     section.items.distinctBy { "${it.type}:${it.id}" }
                 }
+                val sourceSection = section.sourceSection
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     AetherGlassSectionHeader(
                         title = section.title,
-                        subtitle = section.subtitle.takeIf { it.isNotBlank() } ?: section.addonName,
-                        actionLabel = if (section.hasMore || section.availableItemCount > uniqueItems.size) "See all" else null,
-                        onActionClick = onCatalogClick?.let { cb -> { cb(section) } },
+                        subtitle = section.reason,
+                        actionLabel = if (sourceSection != null && (sourceSection.hasMore || sourceSection.availableItemCount > uniqueItems.size)) "See all" else null,
+                        onActionClick = if (sourceSection != null && onCatalogClick != null) {
+                            { onCatalogClick(sourceSection) }
+                        } else {
+                            null
+                        },
                     )
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = AetherGlassSpacing.Lg),
@@ -248,7 +263,7 @@ fun AetherGlassHomeScreen(
                     ) {
                         items(
                             items = uniqueItems,
-                            key = { "${section.key}:${it.type}:${it.id}" },
+                            key = { "${section.id}:${it.type}:${it.id}" },
                         ) { item ->
                             AetherGlassMovieCard(
                                 item = item,
