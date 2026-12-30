@@ -19,6 +19,7 @@ import com.auramovies.tv.domain.model.stableKey
 import com.auramovies.tv.domain.model.WatchedItem
 import com.auramovies.tv.domain.model.isSeriesLikeType
 import com.auramovies.tv.domain.model.supportsExtra
+import com.auramovies.tv.domain.recommendation.TvRecommendationEngine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -44,6 +45,12 @@ private data class CatalogUpdateResult(
     val heroItems: List<com.auramovies.tv.domain.model.MetaPreview>,
     val gridItems: List<GridItem>,
     val fullRows: List<CatalogRow>
+)
+
+private data class HomeRowsBundle(
+    val effectiveDisplayRows: List<CatalogRow>,
+    val homeRows: List<HomeRow>,
+    val gridItems: List<GridItem>
 )
 
 @OptIn(FlowPreview::class)
@@ -879,7 +886,18 @@ internal suspend fun HomeViewModel.updateCatalogRowsPipeline() {
 
     heroItemOrder = baseHeroItems.map { it.id }
 
-    val (computedHomeRows, nextGridItems) = withContext(catalogUpdateComputeDispatcher) {
+    val continueWatchingSnapshot = _uiState.value.continueWatchingItems
+    val (effectiveDisplayRows, computedHomeRows, nextGridItems) = withContext(catalogUpdateComputeDispatcher) {
+        val recommendedRows = if (displayRows.isNotEmpty()) {
+            TvRecommendationEngine.buildRecommendedRows(displayRows, continueWatchingSnapshot)
+        } else {
+            emptyList()
+        }
+        val effectiveDisplayRows = if (recommendedRows.isNotEmpty()) {
+            recommendedRows + displayRows.filterNot { it.addonId == TvRecommendationEngine.ADDON_ID }
+        } else {
+            displayRows
+        }
         val computedHomeRows = buildList {
             val displayRowsByKey = displayRows.associateBy { it.legacyKey() }
             // Build a lookup of placeholder descriptors by key for lazy catalogs
@@ -891,6 +909,12 @@ internal suspend fun HomeViewModel.updateCatalogRowsPipeline() {
                 val key = "collection_${collection.id}"
             if (collection.pinToTop && key !in disabledHomeCatalogKeys && addedCollectionIds.add(collection.id)) {
                 add(HomeRow.CollectionRow(collection))
+            }
+        }
+        // Always-enabled Recommendation-First rows right below pinned collections
+        recommendedRows.forEach { recRow ->
+            if (recRow.items.isNotEmpty()) {
+                add(HomeRow.Catalog(recRow))
             }
         }
         for (key in orderedKeys) {
@@ -988,7 +1012,8 @@ internal suspend fun HomeViewModel.updateCatalogRowsPipeline() {
                             ))
                             // Show "See All" if there are more items than fit in the
                             // displayed rows, or the API indicates more pages exist.
-                            val showSeeAll = row.hasMore || row.items.size > maxDisplaySlots
+                            val showSeeAll = row.addonId != TvRecommendationEngine.ADDON_ID &&
+                                (row.hasMore || row.items.size > maxDisplaySlots)
                             val rawMax = if (showSeeAll) maxDisplaySlots - 1 else maxDisplaySlots
                             val displayItems = row.items.take(rawMax)
                             displayItems.forEach { item ->
@@ -1035,12 +1060,12 @@ internal suspend fun HomeViewModel.updateCatalogRowsPipeline() {
         currentGridItems
     }
 
-        computedHomeRows to nextGridItems
+        HomeRowsBundle(effectiveDisplayRows, computedHomeRows, nextGridItems)
     }
 
     // Clear any stale error when content is now available (e.g., hero
     // catalogs loaded after the initial startup race set an error).
-    val hasContent = computedHomeRows.isNotEmpty() || baseHeroItems.isNotEmpty() || displayRows.isNotEmpty()
+    val hasContent = computedHomeRows.isNotEmpty() || baseHeroItems.isNotEmpty() || effectiveDisplayRows.isNotEmpty()
 
     val tmdbSettings = currentTmdbSettings
     val tmdbEnabledForCurrentLayout = tmdbSettings.enabled &&
@@ -1064,7 +1089,7 @@ internal suspend fun HomeViewModel.updateCatalogRowsPipeline() {
 
     _uiState.update { state ->
         state.copy(
-            catalogRows = if (state.catalogRows == displayRows) state.catalogRows else displayRows,
+            catalogRows = if (state.catalogRows == effectiveDisplayRows) state.catalogRows else effectiveDisplayRows,
             heroItems = if (state.heroItems == resolvedHeroItems) state.heroItems else resolvedHeroItems,
             gridItems = if (state.gridItems == resolvedGridItems) state.gridItems else resolvedGridItems,
             homeRows = if (state.homeRows == computedHomeRows) state.homeRows else computedHomeRows,

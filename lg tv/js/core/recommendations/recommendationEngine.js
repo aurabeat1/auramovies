@@ -25,40 +25,112 @@ function franchiseRoot(title) {
     .trim();
 }
 
+function releaseKey(item) {
+  const raw = String(item?.released || "").trim().slice(0, 10);
+  if (/^\d{4}/.test(raw)) return raw;
+  const yr = String(item?.releaseInfo || "").trim().slice(0, 4);
+  return /^\d{4}$/.test(yr) ? yr : "";
+}
+
+function buildDiscoveryFreshnessRows(pool = []) {
+  const out = [];
+  const dated = pool
+    .map((item) => ({ item, key: releaseKey(item) }))
+    .filter((x) => x.key.length >= 4)
+    .sort((a, b) => b.key.localeCompare(a.key));
+  const latestYear = dated[0] ? dated[0].key.slice(0, 4) : "";
+  if (latestYear) {
+    const latestItems = dated.filter((x) => x.key.startsWith(latestYear)).map((x) => x.item).slice(0, 24);
+    if (latestItems.length > 0) {
+      out.push({
+        id: "latest-releases",
+        title: `Latest Releases (${latestYear})`,
+        type: "discovery",
+        items: latestItems
+      });
+    }
+    const upcomingTba = pool
+      .filter((i) => !String(i?.released || "").trim() && String(i?.releaseInfo || "").trim().slice(0, 4) === latestYear)
+      .slice(0, 24);
+    if (upcomingTba.length > 0) {
+      out.push({
+        id: "upcoming-tba",
+        title: "Upcoming (Theatrical / TBA)",
+        type: "upcoming",
+        subtitle: "Date TBA · Streaming release date not announced",
+        items: upcomingTba
+      });
+    }
+  }
+  return out;
+}
+
 export function buildTvRecommendationPlan(history = [], catalogRows = [], nowMs = Date.now()) {
   const safeHistory = Array.isArray(history) ? history : [];
   const poolMap = new Map();
+  const poolById = new Map();
   for (const row of catalogRows) {
     for (const item of row?.items || []) {
-      if (item?.id) poolMap.set(`${item.type || "movie"}:${item.id}`, item);
+      if (item?.id) {
+        const key = `${item.type || "movie"}:${item.id}`;
+        if (!poolMap.has(key)) poolMap.set(key, item);
+        if (!poolById.has(item.id)) poolById.set(item.id, item);
+      }
     }
   }
   const pool = Array.from(poolMap.values());
+  const nonEmptyCatalogs = catalogRows.filter((r) => Array.isArray(r?.items) && r.items.length > 0);
+  const freshnessRows = buildDiscoveryFreshnessRows(pool);
 
   if (safeHistory.length === 0 || pool.length === 0) {
     return {
       mode: "discovery",
-      rows: catalogRows.filter((r) => Array.isArray(r?.items) && r.items.length > 0)
+      rows: [...freshnessRows, ...nonEmptyCatalogs]
     };
   }
 
-  const watchedIds = new Set(safeHistory.map((h) => `${h.type || h.mediaType || "movie"}:${h.id}`));
+  const normalizedHistory = safeHistory
+    .map((entry) => {
+      const id = String(entry?.id || entry?.contentId || "").trim();
+      if (!id) return null;
+      const meta = poolById.get(id);
+      const genres = Array.isArray(entry?.genres) && entry.genres.length > 0 ? entry.genres : meta?.genres || [];
+      return {
+        id,
+        type: entry?.type || entry?.contentType || entry?.mediaType || meta?.type || "movie",
+        title: entry?.title || entry?.name || meta?.name || "",
+        genres,
+        description: entry?.description || entry?.episodeDescription || meta?.description || "",
+        lastWatchedAt: Number(entry?.lastWatchedAt || entry?.lastWatched || nowMs),
+        watchCount: Number(entry?.watchCount || 1)
+      };
+    })
+    .filter(Boolean);
+
+  if (normalizedHistory.length === 0) {
+    return {
+      mode: "discovery",
+      rows: [...freshnessRows, ...nonEmptyCatalogs]
+    };
+  }
+
+  const watchedIds = new Set(normalizedHistory.map((h) => `${h.type}:${h.id}`));
   const genreScores = new Map();
   const franchiseScores = new Map();
   const keywordScores = new Map();
 
-  for (const entry of safeHistory) {
-    const ageDays = Math.max(0, (nowMs - Number(entry.lastWatchedAt || nowMs)) / 86400000);
+  for (const entry of normalizedHistory) {
+    const ageDays = Math.max(0, (nowMs - entry.lastWatchedAt) / 86400000);
     const recency = Math.max(0.65, 1 - ageDays / 1800);
-    const repeats = 1 + Math.log2(1 + Math.max(0, Number(entry.watchCount || 1) - 1)) * 0.85;
+    const repeats = 1 + Math.log2(1 + Math.max(0, entry.watchCount - 1)) * 0.85;
     const weight = recency * repeats;
     for (const g of entry.genres || []) {
       const k = String(g).toLowerCase();
       genreScores.set(k, (genreScores.get(k) || 0) + weight);
     }
-    const f = franchiseRoot(entry.title || entry.name);
+    const f = franchiseRoot(entry.title);
     if (f.length >= 3) franchiseScores.set(f, (franchiseScores.get(f) || 0) + weight);
-    for (const kw of tokenize(`${entry.title || entry.name || ""} ${entry.description || ""}`)) {
+    for (const kw of tokenize(`${entry.title} ${entry.description}`)) {
       keywordScores.set(kw, (keywordScores.get(kw) || 0) + weight * 0.45);
     }
   }
@@ -101,40 +173,40 @@ export function buildTvRecommendationPlan(history = [], catalogRows = [], nowMs 
       items: recommended
     });
   }
-  // Surface Latest Releases and Upcoming (Theatrical / TBA) prominently from real catalog metadata
-  const releaseKey = (item) => {
-    const raw = String(item.released || "").slice(0, 10);
-    if (raw.length >= 4) return raw;
-    const yr = String(item.releaseInfo || "").slice(0, 4);
-    return /^\d{4}$/.test(yr) ? yr : "";
-  };
-  const dated = pool.filter((i) => releaseKey(i)).sort((a, b) => releaseKey(b).localeCompare(releaseKey(a)));
-  const latestYear = dated[0] ? releaseKey(dated[0]).slice(0, 4) : "";
-  if (latestYear) {
-    const latestItems = dated.filter((i) => releaseKey(i).startsWith(latestYear)).slice(0, 24);
-    if (latestItems.length > 0) {
-      outRows.push({
-        id: "latest-releases",
-        title: `Latest Releases (${latestYear})`,
-        type: "discovery",
-        items: latestItems
-      });
-    }
-    const upcomingTba = pool
-      .filter((i) => !i.released && String(i.releaseInfo || "").slice(0, 4) === latestYear)
+  const anchor = normalizedHistory.reduce((best, cur) => (cur.lastWatchedAt >= best.lastWatchedAt ? cur : best), normalizedHistory[0]);
+  if (anchor && anchor.title) {
+    const anchorGenres = new Set((anchor.genres || []).map((g) => String(g).toLowerCase()));
+    const anchorRoot = franchiseRoot(anchor.title);
+    const anchorKeywords = tokenize(`${anchor.title} ${anchor.description}`);
+    const similar = pool
+      .filter((item) => item.id !== anchor.id && !watchedIds.has(`${item.type || "movie"}:${item.id}`))
+      .map((item) => {
+        let score = 0;
+        for (const g of item.genres || []) {
+          if (anchorGenres.has(String(g).toLowerCase())) score += 3.0;
+        }
+        if (anchorRoot.length >= 3 && franchiseRoot(item.name || item.title) === anchorRoot) score += 2.5;
+        let kwMatches = 0;
+        for (const kw of tokenize(`${item.name || item.title || ""} ${item.description || ""}`)) {
+          if (anchorKeywords.has(kw)) kwMatches += 1;
+        }
+        score += Math.min(kwMatches, 4) * 1.1;
+        if (score <= 0) return null;
+        return { item, score: score + (Number(item.imdbRating || 0) || 0) * 0.08 };
+      })
+      .filter(Boolean)
+      .sort((a, b) => b.score - a.score)
+      .map((x) => x.item)
       .slice(0, 24);
-    if (upcomingTba.length > 0) {
+    if (similar.length >= 3) {
       outRows.push({
-        id: "upcoming-tba",
-        title: "Upcoming (Theatrical / TBA)",
-        type: "upcoming",
-        subtitle: "Date TBA · Streaming release date not announced",
-        items: upcomingTba
+        id: "because-you-watched",
+        title: `Because You Watched ${anchor.title}`,
+        type: "personalized",
+        items: similar
       });
     }
   }
-  for (const row of catalogRows) {
-    if (Array.isArray(row?.items) && row.items.length > 0) outRows.push(row);
-  }
+  outRows.push(...freshnessRows, ...nonEmptyCatalogs);
   return { mode: "personalized", rows: outRows };
 }

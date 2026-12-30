@@ -408,7 +408,7 @@ export function createHomeScreenMethods04() {
       const token = this.homeLoadToken;
       const profileId = String(ProfileManager.getActiveProfileId() || "");
       const loadedRows = (this.rows || []).filter(
-        (row) => row?.rowKind !== "collection" && row?.result?.status === "success" && row?.homeCatalogKey
+        (row) => row?.rowKind !== "collection" && row?.rowKind !== "recommendation" && row?.result?.status === "success" && row?.homeCatalogKey
       );
       if (!loadedRows.length) {
         return false;
@@ -498,7 +498,7 @@ export function createHomeScreenMethods04() {
         let changedRowCount = 0;
         const nextRows = (this.rows || []).map((row) => {
           const freshRow = freshRowsByKey.get(String(row?.homeCatalogKey || ""));
-          if (!freshRow || row?.rowKind === "collection") {
+          if (!freshRow || row?.rowKind === "collection" || row?.rowKind === "recommendation") {
             return row;
           }
           const mergedRow = mergeHomeCatalogRefreshRow(row, freshRow, {

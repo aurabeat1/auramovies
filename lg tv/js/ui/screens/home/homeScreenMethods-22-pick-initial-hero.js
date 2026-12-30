@@ -1,4 +1,5 @@
 import * as internals from "./homeScreenContext.js";
+import { buildTvRecommendationPlan } from "../../../core/recommendations/recommendationEngine.js";
 
 export function createHomeScreenMethods22() {
   const {
@@ -118,7 +119,9 @@ export function createHomeScreenMethods22() {
       const collectionRows = (Array.isArray(collections) ? collections : [])
         .map((collection) => buildCollectionHomeRow(collection))
         .filter((row) => Array.isArray(row?.result?.data?.items) && row.result.data.items.length);
-      const catalogRows = (Array.isArray(rows) ? rows : []).filter((row) => row?.rowKind !== "collection");
+      const catalogRows = (Array.isArray(rows) ? rows : []).filter(
+        (row) => row?.rowKind !== "collection" && row?.rowKind !== "recommendation"
+      );
       const rowMap = new Map([...catalogRows, ...collectionRows].map((row) => [row.homeCatalogKey, row]));
       const allKeys = Array.from(rowMap.keys());
       const orderedKeys = HomeCatalogStore.ensureOrderKeys(allKeys);
@@ -138,7 +141,51 @@ export function createHomeScreenMethods22() {
         .filter(Boolean)
         .filter((row) => !isRowDisabled(row))
         .map(applyCustomTitle);
-      return [...pinnedTopRows, ...orderedRows];
+
+      // Build always-enabled Recommendation-First rows from full viewing history (no cutoff)
+      const historySource = Array.isArray(this.allProgress) && this.allProgress.length
+        ? this.allProgress
+        : Array.isArray(this.continueWatching) && this.continueWatching.length
+          ? this.continueWatching
+          : Array.isArray(this.continueWatchingDisplay)
+            ? this.continueWatchingDisplay
+            : [];
+      const loadedCatalogInputs = orderedRows
+        .filter((row) => row?.rowKind !== "collection" && row?.result?.status === "success" && Array.isArray(row?.result?.data?.items))
+        .map((row) => ({
+          id: row.homeCatalogKey,
+          title: row.catalogName,
+          items: row.result.data.items
+        }));
+      let recRows = [];
+      if (loadedCatalogInputs.length > 0) {
+        const plan = buildTvRecommendationPlan(historySource, loadedCatalogInputs);
+        const loadedIds = new Set(loadedCatalogInputs.map((c) => c.id));
+        recRows = (plan?.rows || [])
+          .filter((r) => !loadedIds.has(r.id) && Array.isArray(r.items) && r.items.length > 0)
+          .map((r) => {
+            const key = `rec:${r.id}`;
+            return {
+              addonId: "auramovies.recommendations",
+              addonName: "AuraMovies Recommendations",
+              addonBaseUrl: "local://recommendations",
+              catalogId: r.id,
+              catalogName: r.title,
+              subtitle: r.subtitle || "",
+              type: r.items[0]?.type || "movie",
+              rowKind: "recommendation",
+              recommendationType: r.type || "discovery",
+              supportsSkip: false,
+              hasMore: false,
+              homeCatalogKey: key,
+              homeCatalogDisableKey: key,
+              result: { status: "success", data: { items: r.items } }
+            };
+          })
+          .filter((row) => !isRowDisabled(row))
+          .map(applyCustomTitle);
+      }
+      return [...pinnedTopRows, ...recRows, ...orderedRows];
     },
     retryPendingCatalogRows() {
       if (this.catalogRetryInFlight) {

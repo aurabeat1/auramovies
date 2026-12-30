@@ -47,4 +47,29 @@ test("Test B & C: Avengers: Doomsday + 120 older history records power diverse r
   assert.ok(avengersCount <= 3, "franchise must not dominate all slots");
   assert.ok(recRow.items.some((i) => i.id === "tt5"), "similar superhero sci-fi should be recommended");
   assert.ok(recRow.items.some((i) => i.id === "tt6"), "5-year-old mystery history must remain influential");
+  const becauseRow = plan.rows.find((r) => r.id === "because-you-watched");
+  assert.ok(becauseRow, "should build Because You Watched row when >= 3 similar items exist");
+  assert.equal(becauseRow.title, "Because You Watched Avengers: Doomsday");
+});
+
+test("Discovery & Personalized modes surface Latest Releases and Upcoming (Theatrical / TBA) honestly", () => {
+  const catalog = [
+    {
+      id: "pop",
+      title: "Popular Movies",
+      items: [
+        { id: "m1", type: "movie", name: "Old Hit", genres: ["Drama"], released: "2024-05-01", releaseInfo: "2024" },
+        { id: "m2", type: "movie", name: "Fresh Release", genres: ["Action"], released: "2026-11-12", releaseInfo: "2026" },
+        { id: "m3", type: "movie", name: "Announced Slate", genres: ["Sci-Fi"], released: "", releaseInfo: "2026" }
+      ]
+    }
+  ];
+  const discovery = buildTvRecommendationPlan([], catalog);
+  assert.equal(discovery.mode, "discovery");
+  const latest = discovery.rows.find((r) => r.id === "latest-releases");
+  const upcoming = discovery.rows.find((r) => r.id === "upcoming-tba");
+  assert.ok(latest && latest.title === "Latest Releases (2026)");
+  assert.equal(latest.items[0].id, "m2");
+  assert.ok(upcoming && upcoming.title === "Upcoming (Theatrical / TBA)");
+  assert.equal(upcoming.items[0].id, "m3");
 });
