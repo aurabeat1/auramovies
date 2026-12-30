@@ -1,3 +1,22 @@
+/* Dynamic artwork-adaptive CSS properties (smoothly interpolated in GPU composited layer) */
+@property --ag-dyn-1 {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #3b66f5;
+}
+
+@property --ag-dyn-2 {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #7849f7;
+}
+
+@property --ag-dyn-accent {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #8aa8ff;
+}
+
 /* Aether Glass Design System — AuraMovies Dual Interface OS */
 
 .ag-root {
@@ -7,8 +26,11 @@
   --ag-text: #f5f7fc;
   --ag-text-secondary: rgba(220, 226, 240, 0.74);
   --ag-text-muted: rgba(182, 192, 216, 0.56);
-  --ag-accent: #8aa8ff;
-  --ag-accent-strong: #5d82ff;
+  --ag-dyn-1: #3b66f5;
+  --ag-dyn-2: #7849f7;
+  --ag-dyn-accent: #8aa8ff;
+  --ag-accent: var(--ag-dyn-accent);
+  --ag-accent-strong: var(--ag-dyn-1);
   --ag-gold: #f5c451;
   --ag-success: #4ade80;
 
@@ -28,34 +50,95 @@
   min-height: 100vh;
   padding-top: 5.25rem;
   color: var(--ag-text);
-  background:
-    radial-gradient(ellipse 60% 45% at 12% 8%, rgba(59, 102, 245, 0.2), transparent 65%),
-    radial-gradient(ellipse 52% 42% at 88% 18%, rgba(120, 73, 247, 0.16), transparent 65%),
-    linear-gradient(180deg, var(--ag-bg-navy) 0%, var(--ag-bg-base) 48%, #090c14 100%);
+  background: var(--ag-bg-base);
   position: relative;
+  isolation: isolate;
+  transition:
+    --ag-dyn-1 0.9s cubic-bezier(0.22, 1, 0.36, 1),
+    --ag-dyn-2 0.95s cubic-bezier(0.22, 1, 0.36, 1),
+    --ag-dyn-accent 0.8s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* 8 Distinct Glass Material Tiers */
+/* Layered Ambient Lighting Canvas */
+.ag-ambient-layer {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 68% 52% at 14% 10%, color-mix(in srgb, var(--ag-dyn-1) 30%, transparent), transparent 68%),
+    radial-gradient(ellipse 60% 48% at 88% 22%, color-mix(in srgb, var(--ag-dyn-2) 25%, transparent), transparent 68%),
+    radial-gradient(ellipse 50% 40% at 50% 92%, color-mix(in srgb, var(--ag-dyn-1) 14%, transparent), transparent 70%),
+    linear-gradient(180deg, #070a13 0%, #05070b 52%, #07090f 100%);
+}
+
+.ag-ambient-orb {
+  position: absolute;
+  border-radius: 999px;
+  filter: blur(88px);
+  opacity: 0.42;
+  will-change: transform;
+}
+
+.ag-ambient-orb-primary {
+  width: min(56vw, 680px);
+  height: min(56vw, 680px);
+  top: -16%;
+  left: -8%;
+  background: radial-gradient(circle, var(--ag-dyn-1) 0%, transparent 70%);
+  animation: ag-ambient-drift-a 22s ease-in-out infinite alternate;
+}
+
+.ag-ambient-orb-secondary {
+  width: min(52vw, 620px);
+  height: min(52vw, 620px);
+  top: 4%;
+  right: -12%;
+  background: radial-gradient(circle, var(--ag-dyn-2) 0%, transparent 70%);
+  animation: ag-ambient-drift-b 26s ease-in-out infinite alternate;
+}
+
+.ag-ambient-scrim {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 90% 80% at 50% 40%, rgba(5, 7, 11, 0.24) 0%, rgba(5, 7, 11, 0.72) 100%);
+}
+
+@keyframes ag-ambient-drift-a {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(5vw, 4vh, 0) scale(1.08); }
+}
+
+@keyframes ag-ambient-drift-b {
+  0% { transform: translate3d(0, 0, 0) scale(1.02); }
+  100% { transform: translate3d(-4vw, 6vh, 0) scale(0.95); }
+}
+
+/* 8 Distinct Glass Material Tiers — subtly tinted by artwork palette */
 .ag-surface-primary {
-  background: rgba(13, 17, 28, 0.78);
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: color-mix(in srgb, var(--ag-dyn-1) 8%, rgba(13, 17, 28, 0.78));
+  border: 1px solid color-mix(in srgb, var(--ag-dyn-accent) 22%, rgba(255, 255, 255, 0.14));
   box-shadow: var(--ag-shadow-soft), inset 0 1px 0 rgba(255, 255, 255, 0.18);
   backdrop-filter: var(--ag-blur-lg) saturate(145%);
   -webkit-backdrop-filter: var(--ag-blur-lg) saturate(145%);
 }
 
 .ag-surface-secondary {
-  background: rgba(16, 22, 36, 0.62);
-  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: color-mix(in srgb, var(--ag-dyn-2) 6%, rgba(16, 22, 36, 0.62));
+  border: 1px solid color-mix(in srgb, var(--ag-dyn-accent) 16%, rgba(255, 255, 255, 0.11));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
   backdrop-filter: var(--ag-blur-md) saturate(135%);
   -webkit-backdrop-filter: var(--ag-blur-md) saturate(135%);
 }
 
 .ag-surface-nav {
-  background: rgba(11, 14, 23, 0.76);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: var(--ag-shadow-soft), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  background: color-mix(in srgb, var(--ag-dyn-1) 10%, rgba(11, 14, 23, 0.76));
+  border: 1px solid color-mix(in srgb, var(--ag-dyn-accent) 26%, rgba(255, 255, 255, 0.15));
+  box-shadow:
+    var(--ag-shadow-soft),
+    0 0 42px color-mix(in srgb, var(--ag-dyn-1) 14%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
   backdrop-filter: var(--ag-blur-lg) saturate(150%);
   -webkit-backdrop-filter: var(--ag-blur-lg) saturate(150%);
 }
@@ -103,6 +186,8 @@
   margin: 0 auto;
   padding: 0 1.25rem 3.5rem;
   align-items: start;
+  overflow-x: clip;
+  transition: grid-template-columns 0.36s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .ag-shell.compact {
@@ -112,12 +197,23 @@
 .ag-sidebar {
   position: sticky;
   top: 5.5rem;
+  width: 100%;
   border-radius: var(--ag-radius-xl);
   padding: 1rem 0.65rem;
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
   min-height: calc(100vh - 7rem);
+  overflow: hidden;
+  transition:
+    padding 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ag-shell.compact .ag-sidebar {
+  padding-inline: 0.5rem;
+  transform: translateX(0);
 }
 
 .ag-brand-row {
@@ -125,6 +221,20 @@
   align-items: center;
   gap: 0.7rem;
   padding: 0.4rem 0.55rem 0.9rem;
+  white-space: nowrap;
+  transition: padding 0.36s cubic-bezier(0.22, 1, 0.36, 1), gap 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ag-brand-text {
+  min-width: 0;
+  overflow: hidden;
+  opacity: 1;
+  max-width: 160px;
+  transform: translateX(0);
+  transition:
+    opacity 0.22s ease,
+    max-width 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .ag-brand-mark {
@@ -166,8 +276,36 @@
   font-size: 0.88rem;
   font-weight: 500;
   cursor: pointer;
-  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+  white-space: nowrap;
+  overflow: hidden;
+  transition:
+    background 0.18s ease,
+    color 0.18s ease,
+    border-color 0.18s ease,
+    padding 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    gap 0.36s cubic-bezier(0.22, 1, 0.36, 1);
   text-align: left;
+}
+
+.ag-nav-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.ag-nav-label {
+  min-width: 0;
+  overflow: hidden;
+  opacity: 1;
+  max-width: 160px;
+  transform: translateX(0);
+  transition:
+    opacity 0.2s ease,
+    max-width 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .ag-nav-item:hover,
@@ -179,16 +317,29 @@
 }
 
 .ag-nav-item.active {
-  background: rgba(93, 130, 255, 0.22);
-  border-color: rgba(146, 174, 255, 0.42);
+  background: color-mix(in srgb, var(--ag-dyn-1) 28%, rgba(16, 22, 38, 0.45));
+  border-color: color-mix(in srgb, var(--ag-dyn-accent) 52%, transparent);
   color: var(--ag-text);
   font-weight: 600;
+  box-shadow: 0 4px 18px color-mix(in srgb, var(--ag-dyn-1) 24%, transparent);
 }
 
-.ag-shell.compact .ag-brand-row,
+.ag-shell.compact .ag-brand-row {
+  gap: 0;
+  padding-inline: 0.8rem;
+}
+
 .ag-shell.compact .ag-nav-item {
-  justify-content: center;
-  padding-inline: 0.4rem;
+  gap: 0;
+  padding-inline: 1.18rem;
+}
+
+.ag-shell.compact .ag-brand-text,
+.ag-shell.compact .ag-nav-label {
+  opacity: 0;
+  max-width: 0;
+  transform: translateX(-8px);
+  pointer-events: none;
 }
 
 .ag-sidebar-spacer {
@@ -437,8 +588,10 @@
 .ag-card:hover .ag-card-art,
 .ag-card:focus-visible .ag-card-art {
   transform: translateY(-4px);
-  border-color: rgba(138, 168, 255, 0.65);
-  box-shadow: 0 18px 34px rgba(0, 0, 0, 0.5);
+  border-color: color-mix(in srgb, var(--ag-dyn-accent) 72%, rgba(255, 255, 255, 0.3));
+  box-shadow:
+    0 18px 36px rgba(0, 0, 0, 0.52),
+    0 0 28px color-mix(in srgb, var(--ag-dyn-1) 26%, transparent);
 }
 
 .ag-card:focus-visible {
@@ -731,10 +884,14 @@
 .ag-watch-root {
   min-height: 100vh;
   background:
-    radial-gradient(ellipse 65% 45% at 10% 8%, rgba(59, 102, 245, 0.22), transparent 65%),
-    radial-gradient(ellipse 55% 42% at 88% 18%, rgba(120, 73, 247, 0.18), transparent 65%),
+    radial-gradient(ellipse 65% 45% at 10% 8%, color-mix(in srgb, var(--ag-dyn-1, #3b66f5) 28%, transparent), transparent 65%),
+    radial-gradient(ellipse 55% 42% at 88% 18%, color-mix(in srgb, var(--ag-dyn-2, #7849f7) 24%, transparent), transparent 65%),
     linear-gradient(180deg, #0a0f1d 0%, #05070b 52%, #080b12 100%);
   color: #f5f7fc;
+  transition:
+    --ag-dyn-1 0.9s cubic-bezier(0.22, 1, 0.36, 1),
+    --ag-dyn-2 0.95s cubic-bezier(0.22, 1, 0.36, 1),
+    --ag-dyn-accent 0.8s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .ag-watch-root .am-web-hero {
@@ -823,6 +980,14 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .ag-root,
+  .ag-ambient-orb,
+  .ag-shell,
+  .ag-sidebar,
+  .ag-brand-row,
+  .ag-brand-text,
+  .ag-nav-item,
+  .ag-nav-label,
   .ag-hero-img,
   .ag-card-art,
   .ag-btn,

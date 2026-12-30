@@ -24,6 +24,11 @@ import {
   type GlassMediaItem,
 } from './GlassComponents';
 import type { InterfaceModeId } from './interfaceMode';
+import {
+  DEFAULT_DYNAMIC_PALETTE,
+  extractArtworkPalette,
+  type DynamicPalette,
+} from './dynamicColor';
 import './aetherGlass.css';
 
 type NavKey = 'home' | 'discover' | 'movies' | 'tv' | 'search' | 'watchlist' | 'plugins' | 'settings';
@@ -65,6 +70,20 @@ function loadWatchlist(): GlassMediaItem[] {
   }
 }
 
+const NAV_KEYS: readonly NavKey[] = ['home', 'discover', 'movies', 'tv', 'search', 'watchlist', 'plugins', 'settings'];
+
+function readInitialNav(): NavKey {
+  try {
+    const param = new URLSearchParams(window.location.search).get('section');
+    if (param && (NAV_KEYS as readonly string[]).includes(param)) {
+      return param as NavKey;
+    }
+  } catch {
+    // ignore URL errors
+  }
+  return 'home';
+}
+
 export default function AetherGlassApp({
   user,
   interfaceMode,
@@ -76,8 +95,35 @@ export default function AetherGlassApp({
   onSelectInterfaceMode: (mode: InterfaceModeId) => void;
   onNavigate: (path: string) => void;
 }) {
-  const [nav, setNav] = useState<NavKey>('home');
-  const [compact, setCompact] = useState(false);
+  const [nav, setNavState] = useState<NavKey>(() => readInitialNav());
+  const [manualCompact, setManualCompact] = useState<boolean | null>(null);
+  const compact = manualCompact ?? nav !== 'home';
+
+  const setNav = (next: NavKey) => {
+    setNavState((prev) => {
+      if (prev === next) return prev;
+      try {
+        const url = new URL(window.location.href);
+        if (next === 'home') {
+          url.searchParams.delete('section');
+        } else {
+          url.searchParams.set('section', next);
+        }
+        window.history.pushState({ agSection: next }, '', url.toString());
+      } catch {
+        // ignore history errors
+      }
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    const onPopState = () => {
+      setNavState(readInitialNav());
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   const [popularMovies, setPopularMovies] = useState<GlassMediaItem[]>([]);
   const [popularSeries, setPopularSeries] = useState<GlassMediaItem[]>([]);
@@ -96,6 +142,48 @@ export default function AetherGlassApp({
   const [watchlist, setWatchlist] = useState<GlassMediaItem[]>(() => loadWatchlist());
   const [detailsItem, setDetailsItem] = useState<GlassMediaItem | null>(null);
   const [addons, setAddons] = useState<SavedAddon[]>([]);
+  const [focusedMedia, setFocusedMedia] = useState<GlassMediaItem | null>(null);
+  const [heroActiveMedia, setHeroActiveMedia] = useState<GlassMediaItem | null>(null);
+  const [palette, setPalette] = useState<DynamicPalette>(DEFAULT_DYNAMIC_PALETTE);
+  const blurClearTimerRef = useRef<number | null>(null);
+
+  const handleFocusMedia = (item: GlassMediaItem) => {
+    if (blurClearTimerRef.current !== null) {
+      window.clearTimeout(blurClearTimerRef.current);
+      blurClearTimerRef.current = null;
+    }
+    setFocusedMedia(item);
+  };
+
+  const handleBlurMedia = () => {
+    if (blurClearTimerRef.current !== null) {
+      window.clearTimeout(blurClearTimerRef.current);
+    }
+    blurClearTimerRef.current = window.setTimeout(() => {
+      setFocusedMedia(null);
+      blurClearTimerRef.current = null;
+    }, 180);
+  };
+
+  const paletteTarget = detailsItem ?? focusedMedia ?? heroActiveMedia;
+
+  useEffect(() => {
+    if (!paletteTarget) {
+      setPalette(DEFAULT_DYNAMIC_PALETTE);
+      return;
+    }
+    let cancelled = false;
+    const artwork = paletteTarget.background || paletteTarget.poster;
+    const timer = window.setTimeout(() => {
+      extractArtworkPalette(artwork, `${paletteTarget.mediaType}:${paletteTarget.id}`).then((next) => {
+        if (!cancelled) setPalette(next);
+      });
+    }, 85);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [paletteTarget?.id, paletteTarget?.mediaType, paletteTarget?.background, paletteTarget?.poster]);
 
   useEffect(() => {
     try {
@@ -280,6 +368,8 @@ export default function AetherGlassApp({
               inWatchlist={watchlistIds.has(`${item.mediaType}:${item.id}`)}
               onOpen={(it) => setDetailsItem(it)}
               onToggleWatchlist={toggleWatchlist}
+              onFocusMedia={handleFocusMedia}
+              onBlurMedia={handleBlurMedia}
             />
           ))}
         </div>
@@ -288,17 +378,29 @@ export default function AetherGlassApp({
   };
 
   return (
-    <div className="ag-root">
-      <div className={`ag-shell${compact ? ' compact' : ''}`}>
+    <div
+      className="ag-root"
+      style={
+        {
+          '--ag-dyn-1': palette.primary,
+          '--ag-dyn-2': palette.secondary,
+          '--ag-dyn-accent': palette.accent,
+        } as React.CSSProperties
+      }
+    >
+      <div className="ag-ambient-layer" aria-hidden="true">
+        <div className="ag-ambient-orb ag-ambient-orb-primary" />
+        <div className="ag-ambient-orb ag-ambient-orb-secondary" />
+        <div className="ag-ambient-scrim" />
+      </div>
+      <div className={`ag-shell${compact ? ' compact' : ''}`} data-nav={nav} data-compact={compact ? 'true' : 'false'}>
         <aside className="ag-sidebar ag-surface-nav" aria-label="Aether Glass navigation">
           <div className="ag-brand-row">
             <div className="ag-brand-mark"><Sparkles size={17} /></div>
-            {!compact && (
-              <div>
-                <div className="ag-brand-title">AuraMovies</div>
-                <div className="ag-brand-sub">Aether Glass</div>
-              </div>
-            )}
+            <div className="ag-brand-text" aria-hidden={compact}>
+              <div className="ag-brand-title">AuraMovies</div>
+              <div className="ag-brand-sub">Aether Glass</div>
+            </div>
           </div>
 
           {navItems.map((item) => (
@@ -306,25 +408,40 @@ export default function AetherGlassApp({
               key={item.key}
               type="button"
               className={`ag-nav-item${nav === item.key ? ' active' : ''}`}
+              title={compact ? item.label : undefined}
+              aria-label={item.label}
+              aria-current={nav === item.key ? 'page' : undefined}
               onClick={() => setNav(item.key)}
             >
-              {item.icon}
-              {!compact && <span>{item.label}</span>}
+              <span className="ag-nav-icon">{item.icon}</span>
+              <span className="ag-nav-label" aria-hidden={compact}>{item.label}</span>
             </button>
           ))}
 
           <div className="ag-sidebar-spacer" />
 
-          <button type="button" className="ag-nav-item" onClick={() => setCompact((c) => !c)}>
-            {compact ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}
-            {!compact && <span>Compact</span>}
+          <button
+            type="button"
+            className="ag-nav-item"
+            title={compact ? 'Expand sidebar' : 'Compact sidebar'}
+            aria-label={compact ? 'Expand sidebar' : 'Compact sidebar'}
+            aria-pressed={compact}
+            onClick={() => setManualCompact((prev) => !(prev ?? nav !== 'home'))}
+          >
+            <span className="ag-nav-icon">{compact ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}</span>
+            <span className="ag-nav-label" aria-hidden={compact}>Compact</span>
           </button>
         </aside>
 
         <main className="ag-main">
           {nav === 'home' && (
             <>
-              <GlassHeroCarousel items={heroItems} onWatch={openWatch} onDetails={(it) => setDetailsItem(it)} />
+              <GlassHeroCarousel
+                items={heroItems}
+                onWatch={openWatch}
+                onDetails={(it) => setDetailsItem(it)}
+                onActiveSlideChange={(it) => setHeroActiveMedia(it)}
+              />
               {watchlist.length > 0 && renderRail('Watchlist', `${watchlist.length} saved`, watchlist, 'View all', () => setNav('watchlist'))}
               {renderRail('01 — Popular Movies', 'Live from Cinemeta', popularMovies, 'Discover', () => setNav('discover'))}
               {renderRail('02 — Popular TV Shows', 'Trending series', popularSeries, 'TV Shows', () => setNav('tv'))}
@@ -347,6 +464,8 @@ export default function AetherGlassApp({
                     inWatchlist={watchlistIds.has(`${item.mediaType}:${item.id}`)}
                     onOpen={(it) => setDetailsItem(it)}
                     onToggleWatchlist={toggleWatchlist}
+                    onFocusMedia={handleFocusMedia}
+                    onBlurMedia={handleBlurMedia}
                   />
                 ))}
               </div>
@@ -414,6 +533,8 @@ export default function AetherGlassApp({
                       inWatchlist={watchlistIds.has(`${item.mediaType}:${item.id}`)}
                       onOpen={(it) => setDetailsItem(it)}
                       onToggleWatchlist={toggleWatchlist}
+                      onFocusMedia={handleFocusMedia}
+                      onBlurMedia={handleBlurMedia}
                     />
                   ))}
                 </div>
@@ -440,6 +561,8 @@ export default function AetherGlassApp({
                       inWatchlist
                       onOpen={(it) => setDetailsItem(it)}
                       onToggleWatchlist={toggleWatchlist}
+                      onFocusMedia={handleFocusMedia}
+                      onBlurMedia={handleBlurMedia}
                     />
                   ))}
                 </div>

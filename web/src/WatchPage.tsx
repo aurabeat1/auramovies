@@ -15,6 +15,11 @@ import {
 } from 'lucide-react';
 import { supabase } from './supabase';
 import type { InterfaceModeId } from './aether_glass/interfaceMode';
+import {
+  DEFAULT_DYNAMIC_PALETTE,
+  extractArtworkPalette,
+  type DynamicPalette,
+} from './aether_glass/dynamicColor';
 import './aether_glass/aetherGlass.css';
 
 interface WatchPageProps {
@@ -114,6 +119,7 @@ export default function WatchPage({
   const [activeStream, setActiveStream] = useState<StreamOption | null>(null);
   const [playError, setPlayError] = useState(false);
   const [speed, setSpeed] = useState(1);
+  const [palette, setPalette] = useState<DynamicPalette>(DEFAULT_DYNAMIC_PALETTE);
   const [activeSubtitle, setActiveSubtitle] = useState<string>('');
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
@@ -472,8 +478,30 @@ export default function WatchPage({
     v.currentTime = Math.max(0, Math.min(v.duration || Infinity, v.currentTime + delta));
   };
 
+  useEffect(() => {
+    if (interfaceMode !== 'aether_glass' || !meta) return;
+    let cancelled = false;
+    extractArtworkPalette(meta.background || meta.poster, `${mediaType}:${mediaId}`).then((next) => {
+      if (!cancelled) setPalette(next);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [interfaceMode, meta?.background, meta?.poster, mediaType, mediaId]);
+
   return (
-    <main className={`am-web-page${interfaceMode === 'aether_glass' ? ' ag-watch-root' : ''}`}>
+    <main
+      className={`am-web-page${interfaceMode === 'aether_glass' ? ' ag-watch-root' : ''}`}
+      style={
+        interfaceMode === 'aether_glass'
+          ? ({
+              '--ag-dyn-1': palette.primary,
+              '--ag-dyn-2': palette.secondary,
+              '--ag-dyn-accent': palette.accent,
+            } as React.CSSProperties)
+          : undefined
+      }
+    >
       {/* Backdrop Hero */}
       <section
         className="am-web-hero"

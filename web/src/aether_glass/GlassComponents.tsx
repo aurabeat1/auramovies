@@ -70,20 +70,30 @@ export function GlassMovieCard({
   inWatchlist,
   onOpen,
   onToggleWatchlist,
+  onFocusMedia,
+  onBlurMedia,
 }: {
   item: GlassMediaItem;
   inWatchlist: boolean;
   onOpen: (item: GlassMediaItem) => void;
   onToggleWatchlist: (item: GlassMediaItem) => void;
+  onFocusMedia?: (item: GlassMediaItem) => void;
+  onBlurMedia?: () => void;
 }) {
   const [imgFailed, setImgFailed] = useState(false);
 
   return (
-    <article className="ag-card">
+    <article
+      className="ag-card"
+      onMouseEnter={() => onFocusMedia?.(item)}
+      onMouseLeave={() => onBlurMedia?.()}
+    >
       <div
         className="ag-card-art ag-surface-card"
         role="button"
         tabIndex={0}
+        onFocus={() => onFocusMedia?.(item)}
+        onBlur={() => onBlurMedia?.()}
         onClick={() => onOpen(item)}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
@@ -146,10 +156,12 @@ export function GlassHeroCarousel({
   items,
   onWatch,
   onDetails,
+  onActiveSlideChange,
 }: {
   items: GlassMediaItem[];
   onWatch: (item: GlassMediaItem) => void;
   onDetails: (item: GlassMediaItem) => void;
+  onActiveSlideChange?: (item: GlassMediaItem) => void;
 }) {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -164,9 +176,15 @@ export function GlassHeroCarousel({
     return () => window.clearInterval(id);
   }, [items.length, paused]);
 
-  if (items.length === 0) return null;
-  const safeIdx = index % items.length;
-  const current = items[safeIdx];
+  const safeIdx = items.length > 0 ? index % items.length : 0;
+  const activeHero = items[safeIdx];
+
+  useEffect(() => {
+    if (activeHero) onActiveSlideChange?.(activeHero);
+  }, [activeHero?.id, activeHero?.background, activeHero?.poster]);
+
+  if (!activeHero) return null;
+  const current = activeHero;
   const artwork =
     current.background ||
     (/^tt\d+/i.test(current.id)
