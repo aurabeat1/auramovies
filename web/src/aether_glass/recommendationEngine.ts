@@ -408,23 +408,83 @@ export function buildHomeRecommendationPlan(
     }
   }
 
-  // Core Discovery, Theatrical, Series & Upcoming rows (always populated from real catalogs)
+  // Latest & Upcoming placed right up front (never buried below 20 genre rows)
+  const latestYear = String(new Date().getFullYear());
   pushCategory({
-    id: 'now-in-theatres',
-    title: 'Now in Theatres & Recent Releases',
+    id: 'latest-movies',
+    title: `Latest Movies (${latestYear})`,
     type: 'discovery',
-    reason: 'Latest releases from Cinemeta year catalog',
+    reason: 'Newest releases from Cinemeta year catalog',
     source: 'Cinemeta',
     items: pickUnique(snapshot.recentMovies, new Set(), 24),
     pagination: {
       mediaType: 'movie',
       catalogId: 'year',
-      genre: String(new Date().getFullYear()),
+      genre: latestYear,
       nextSkip: 100,
       hasMore: true,
     },
   });
 
+  pushCategory({
+    id: 'latest-series',
+    title: `Latest Series (${latestYear})`,
+    type: 'discovery',
+    reason: 'Newest TV series releases',
+    source: 'Cinemeta',
+    items: pickUnique(snapshot.recentSeries, new Set(), 24),
+    pagination: {
+      mediaType: 'series',
+      catalogId: 'year',
+      genre: latestYear,
+      nextSkip: 100,
+      hasMore: true,
+    },
+  });
+
+  if (snapshot.upcomingMovies.length > 0) {
+    pushCategory({
+      id: 'upcoming-theatrical-movies',
+      title: 'Upcoming Movies (Theatrical / TBA)',
+      type: 'upcoming',
+      reason: 'Confirmed future dates & unannounced catalog entries',
+      source: 'Cinemeta',
+      items: snapshot.upcomingMovies.map((m) => ({
+        ...m,
+        streamingStatus: m.streamingStatus ?? 'Release date not announced',
+      })),
+      pagination: {
+        mediaType: 'movie',
+        catalogId: 'year',
+        genre: latestYear,
+        nextSkip: 100,
+        hasMore: true,
+      },
+    });
+  }
+
+  if (snapshot.upcomingSeries.length > 0) {
+    pushCategory({
+      id: 'upcoming-series',
+      title: 'Upcoming Series (TBA)',
+      type: 'upcoming',
+      reason: 'Verified catalog entries awaiting release dates',
+      source: 'Cinemeta',
+      items: snapshot.upcomingSeries.map((s) => ({
+        ...s,
+        streamingStatus: s.streamingStatus ?? 'Release date not announced',
+      })),
+      pagination: {
+        mediaType: 'series',
+        catalogId: 'year',
+        genre: latestYear,
+        nextSkip: 100,
+        hasMore: true,
+      },
+    });
+  }
+
+  // Core Discovery & Series rows
   pushCategory({
     id: 'popular-movies',
     title: 'Popular Movies',
@@ -504,49 +564,6 @@ export function buildHomeRecommendationPlan(
         pagination: { mediaType: 'series', catalogId: 'top', genre, nextSkip: 100, hasMore: true },
       });
     }
-  }
-
-  // Upcoming Theatrical Releases (clearly distinct from unannounced streaming dates)
-  if (snapshot.upcomingMovies.length > 0) {
-    pushCategory({
-      id: 'upcoming-theatrical-movies',
-      title: 'Upcoming Movies (Theatrical)',
-      type: 'upcoming',
-      reason: 'Streaming dates shown only when confirmed',
-      source: 'Cinemeta',
-      items: snapshot.upcomingMovies.map((m) => ({
-        ...m,
-        streamingStatus: m.streamingStatus ?? 'Release date not announced',
-      })),
-      pagination: {
-        mediaType: 'movie',
-        catalogId: 'year',
-        genre: String(new Date().getFullYear() + 1),
-        nextSkip: 100,
-        hasMore: true,
-      },
-    });
-  }
-
-  if (snapshot.upcomingSeries.length > 0) {
-    pushCategory({
-      id: 'upcoming-series',
-      title: 'Upcoming Series',
-      type: 'upcoming',
-      reason: 'Verified release catalog entries',
-      source: 'Cinemeta',
-      items: snapshot.upcomingSeries.map((s) => ({
-        ...s,
-        streamingStatus: s.streamingStatus ?? 'Release date not announced',
-      })),
-      pagination: {
-        mediaType: 'series',
-        catalogId: 'year',
-        genre: String(new Date().getFullYear() + 1),
-        nextSkip: 100,
-        hasMore: true,
-      },
-    });
   }
 
   return {

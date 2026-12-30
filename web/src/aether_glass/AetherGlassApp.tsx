@@ -654,9 +654,13 @@ export default function AetherGlassApp({
                               onFocusMedia={handleFocusMedia}
                               onBlurMedia={handleBlurMedia}
                             />
-                            {category.type === 'upcoming' && (
+                            {(category.type === 'upcoming' || category.id === 'latest-movies' || category.id === 'latest-series') && (
                               <div className="ag-upcoming-meta">
-                                {item.releaseDate ? `Theatrical: ${item.releaseDate}` : 'Theatrical TBA'} · {item.streamingStatus ?? 'Release date not announced'}
+                                {category.type === 'upcoming'
+                                  ? `${item.releaseDate ? `Theatrical: ${item.releaseDate}` : 'Date TBA'} · ${item.streamingStatus ?? 'Release date not announced'}`
+                                  : item.releaseDate
+                                    ? `Released: ${item.releaseDate}`
+                                    : `${item.year} · Date TBA`}
                               </div>
                             )}
                           </div>

@@ -22,7 +22,7 @@ export interface DiscoveryCacheSnapshot {
 }
 
 export const DAILY_REFRESH_INTERVAL_MS = 24 * 60 * 60 * 1000;
-export const DAILY_DISCOVERY_CACHE_KEY = 'auramovies-daily-discovery-v1';
+export const DAILY_DISCOVERY_CACHE_KEY = 'auramovies-daily-discovery-v2';
 export const CINEMETA_BASE = 'https://v3-cinemeta.strem.io';
 
 /**
@@ -182,8 +182,33 @@ export async function loadDailyDiscoverySnapshot(options?: {
     return existing!;
   }
 
-  const currentYear = String(new Date().getFullYear());
-  const nextYear = String(new Date().getFullYear() + 1);
+  const currentYearNum = new Date().getFullYear();
+  const currentYear = String(currentYearNum);
+  const nextYear = String(currentYearNum + 1);
+  const nowMs = Date.now();
+
+  const sortNewestFirst = (list: CatalogItemExtended[]): CatalogItemExtended[] =>
+    [...list].sort((a, b) => {
+      const da = a.releaseDate ? Date.parse(a.releaseDate) : 0;
+      const db = b.releaseDate ? Date.parse(b.releaseDate) : 0;
+      return db - da;
+    });
+
+  const pickUpcomingHonest = (
+    nextYearList: CatalogItemExtended[],
+    currentYearList: CatalogItemExtended[],
+  ): CatalogItemExtended[] => {
+    const confirmedFuture = [...nextYearList, ...currentYearList].filter(
+      (item) => item.releaseDate && Date.parse(item.releaseDate) > nowMs,
+    );
+    // Unannounced titles from the current release year (real catalog items with no release date yet)
+    const dateTba = currentYearList.filter((item) => !item.releaseDate);
+    return dedupeCatalogItems([...sortNewestFirst(confirmedFuture), ...dateTba]).map((item) => ({
+      ...item,
+      releaseKind: 'theatrical',
+      streamingStatus: 'Release date not announced',
+    }));
+  };
 
   try {
     const [
@@ -191,10 +216,10 @@ export async function loadDailyDiscoverySnapshot(options?: {
       popularSeries,
       topMovies,
       topSeries,
-      recentMovies,
-      recentSeries,
-      upcomingMovies,
-      upcomingSeries,
+      yearMovies,
+      yearSeries,
+      nextYearMovies,
+      nextYearSeries,
     ] = await Promise.all([
       fetchCatalogPage({ mediaType: 'movie', catalogId: 'top', signal: options?.signal }),
       fetchCatalogPage({ mediaType: 'series', catalogId: 'top', signal: options?.signal }),
@@ -206,14 +231,23 @@ export async function loadDailyDiscoverySnapshot(options?: {
       fetchCatalogPage({ mediaType: 'series', catalogId: 'year', genre: nextYear, signal: options?.signal }),
     ]);
 
+    const sortedLatestMovies = sortNewestFirst(
+      yearMovies.filter((m) => !m.releaseDate || Date.parse(m.releaseDate) <= nowMs),
+    );
+    const sortedLatestSeries = sortNewestFirst(
+      yearSeries.filter((s) => !s.releaseDate || Date.parse(s.releaseDate) <= nowMs),
+    );
+    const upcomingMovies = pickUpcomingHonest(nextYearMovies, yearMovies);
+    const upcomingSeries = pickUpcomingHonest(nextYearSeries, yearSeries);
+
     const snapshot: DiscoveryCacheSnapshot = {
       lastSuccessfulRefreshAt: Date.now(),
       popularMovies: popularMovies.slice(0, 60),
       popularSeries: popularSeries.slice(0, 60),
       topMovies: topMovies.slice(0, 48),
       topSeries: topSeries.slice(0, 48),
-      recentMovies: recentMovies.slice(0, 48),
-      recentSeries: recentSeries.slice(0, 48),
+      recentMovies: (sortedLatestMovies.length > 0 ? sortedLatestMovies : yearMovies).slice(0, 48),
+      recentSeries: (sortedLatestSeries.length > 0 ? sortedLatestSeries : yearSeries).slice(0, 48),
       upcomingMovies: upcomingMovies.slice(0, 36),
       upcomingSeries: upcomingSeries.slice(0, 36),
       genreBuckets: existing?.genreBuckets ?? {},
