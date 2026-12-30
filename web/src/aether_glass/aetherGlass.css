@@ -59,50 +59,77 @@
     --ag-dyn-accent 0.8s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Layered Ambient Lighting Canvas */
+/* Layered Dual-Buffer Ambient Lighting Canvas (100% cross-browser opacity crossfade) */
 .ag-ambient-layer {
   position: fixed;
   inset: 0;
-  z-index: -1;
+  z-index: 0;
   pointer-events: none;
   overflow: hidden;
-  background:
-    radial-gradient(ellipse 68% 52% at 14% 10%, color-mix(in srgb, var(--ag-dyn-1) 30%, transparent), transparent 68%),
-    radial-gradient(ellipse 60% 48% at 88% 22%, color-mix(in srgb, var(--ag-dyn-2) 25%, transparent), transparent 68%),
-    radial-gradient(ellipse 50% 40% at 50% 92%, color-mix(in srgb, var(--ag-dyn-1) 14%, transparent), transparent 70%),
-    linear-gradient(180deg, #070a13 0%, #05070b 52%, #07090f 100%);
+  background: #05070b;
+}
+
+.ag-ambient-backdrop {
+  position: absolute;
+  inset: -4%;
+  background-position: center top;
+  background-size: cover;
+  filter: blur(56px) saturate(145%);
+  opacity: 0;
+  transition: opacity 0.95s cubic-bezier(0.22, 1, 0.36, 1);
+  transform: scale(1.06);
+  will-change: opacity;
+}
+
+.ag-ambient-backdrop.visible {
+  opacity: 0.28;
+}
+
+.ag-ambient-wash {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity;
+}
+
+.ag-ambient-wash.visible {
+  opacity: 1;
 }
 
 .ag-ambient-orb {
   position: absolute;
   border-radius: 999px;
-  filter: blur(88px);
-  opacity: 0.42;
+  filter: blur(84px);
+  opacity: 0.56;
   will-change: transform;
+  transition: background 0.9s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .ag-ambient-orb-primary {
-  width: min(56vw, 680px);
-  height: min(56vw, 680px);
-  top: -16%;
-  left: -8%;
-  background: radial-gradient(circle, var(--ag-dyn-1) 0%, transparent 70%);
+  width: min(62vw, 760px);
+  height: min(62vw, 760px);
+  top: -18%;
+  left: -10%;
+  background: radial-gradient(circle, rgba(var(--ag-dyn-1-rgb, 59, 102, 245), 0.72) 0%, transparent 70%);
   animation: ag-ambient-drift-a 22s ease-in-out infinite alternate;
 }
 
 .ag-ambient-orb-secondary {
-  width: min(52vw, 620px);
-  height: min(52vw, 620px);
-  top: 4%;
-  right: -12%;
-  background: radial-gradient(circle, var(--ag-dyn-2) 0%, transparent 70%);
+  width: min(56vw, 680px);
+  height: min(56vw, 680px);
+  top: 6%;
+  right: -14%;
+  background: radial-gradient(circle, rgba(var(--ag-dyn-2-rgb, 120, 73, 247), 0.64) 0%, transparent 70%);
   animation: ag-ambient-drift-b 26s ease-in-out infinite alternate;
 }
 
 .ag-ambient-scrim {
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse 90% 80% at 50% 40%, rgba(5, 7, 11, 0.24) 0%, rgba(5, 7, 11, 0.72) 100%);
+  background:
+    radial-gradient(ellipse 92% 76% at 50% 35%, rgba(5, 7, 11, 0.14) 0%, rgba(5, 7, 11, 0.58) 100%),
+    linear-gradient(180deg, rgba(5, 7, 11, 0.22) 0%, rgba(5, 7, 11, 0.42) 55%, rgba(5, 7, 11, 0.76) 100%);
 }
 
 @keyframes ag-ambient-drift-a {
@@ -179,6 +206,8 @@
 
 /* Layout Shell */
 .ag-shell {
+  position: relative;
+  z-index: 1;
   display: grid;
   grid-template-columns: 238px minmax(0, 1fr);
   gap: 1.5rem;
@@ -884,9 +913,9 @@
 .ag-watch-root {
   min-height: 100vh;
   background:
-    radial-gradient(ellipse 65% 45% at 10% 8%, color-mix(in srgb, var(--ag-dyn-1, #3b66f5) 28%, transparent), transparent 65%),
-    radial-gradient(ellipse 55% 42% at 88% 18%, color-mix(in srgb, var(--ag-dyn-2, #7849f7) 24%, transparent), transparent 65%),
-    linear-gradient(180deg, #0a0f1d 0%, #05070b 52%, #080b12 100%);
+    radial-gradient(ellipse 68% 52% at 12% 8%, rgba(var(--ag-dyn-1-rgb, 59, 102, 245), 0.36), transparent 65%),
+    radial-gradient(ellipse 58% 46% at 88% 20%, rgba(var(--ag-dyn-2-rgb, 120, 73, 247), 0.30), transparent 65%),
+    linear-gradient(180deg, #0a0f1d 0%, #05070b 55%, #080b12 100%);
   color: #f5f7fc;
   transition:
     --ag-dyn-1 0.9s cubic-bezier(0.22, 1, 0.36, 1),
@@ -981,6 +1010,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .ag-root,
+  .ag-ambient-wash,
+  .ag-ambient-backdrop,
   .ag-ambient-orb,
   .ag-shell,
   .ag-sidebar,

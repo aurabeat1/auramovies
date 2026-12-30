@@ -1,21 +1,43 @@
 export interface DynamicPalette {
-  /** Primary deep ambient atmospheric color (CSS hex or rgb). */
+  /** Primary rich cinematic color (CSS hex). */
   primary: string;
-  /** Secondary harmonious ambient glow color. */
+  /** Secondary harmonious ambient color (CSS hex). */
   secondary: string;
   /** Boosted accent color for active nav, borders, focus rings, and edge glow. */
   accent: string;
+  /** Comma-separated RGB triplets for universal rgba() support without color-mix(). */
+  primaryRgb: string;
+  secondaryRgb: string;
+  accentRgb: string;
+  /** Optional artwork URL that produced this palette (for subtle backdrop wash). */
+  sourceUrl?: string;
 }
 
-export const DEFAULT_DYNAMIC_PALETTE: DynamicPalette = {
-  primary: '#3b66f5',
-  secondary: '#7849f7',
-  accent: '#8aa8ff',
-};
+function hexToRgbTriplet(hex: string): string {
+  const clean = hex.replace('#', '');
+  const n = parseInt(clean.length === 3 ? clean.replace(/(.)/g, '$1$1') : clean, 16);
+  const r = (n >> 16) & 255;
+  const g = (n >> 8) & 255;
+  const b = n & 255;
+  return `${r}, ${g}, ${b}`;
+}
 
-const MAX_CACHE_SIZE = 120;
+function makePalette(primary: string, secondary: string, accent: string, sourceUrl?: string): DynamicPalette {
+  return {
+    primary,
+    secondary,
+    accent,
+    primaryRgb: hexToRgbTriplet(primary),
+    secondaryRgb: hexToRgbTriplet(secondary),
+    accentRgb: hexToRgbTriplet(accent),
+    sourceUrl,
+  };
+}
+
+export const DEFAULT_DYNAMIC_PALETTE: DynamicPalette = makePalette('#3b66f5', '#7849f7', '#8aa8ff');
+
+const MAX_CACHE_SIZE = 160;
 const paletteCache = new Map<string, DynamicPalette>();
-const inflightRequests = new Map<string, Promise<DynamicPalette>>();
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -88,30 +110,57 @@ function touchCache(key: string, value: DynamicPalette): DynamicPalette {
  * Deterministic rich cinematic fallback palette derived from a stable key (e.g. movie ID)
  * when CORS prevents canvas pixel reads or artwork fails to load.
  */
-export function fallbackPaletteForKey(seed: string): DynamicPalette {
+export function fallbackPaletteForKey(seed: string, sourceUrl?: string): DynamicPalette {
   let hash = 2166136261;
   for (let i = 0; i < seed.length; i += 1) {
     hash ^= seed.charCodeAt(i);
     hash = Math.imul(hash, 16777619);
   }
   const baseHue = Math.abs(hash) % 360;
-  const secondaryHue = (baseHue + 42) % 360;
-  return {
-    primary: hslToHex(baseHue, 0.72, 0.52),
-    secondary: hslToHex(secondaryHue, 0.68, 0.48),
-    accent: hslToHex(baseHue, 0.85, 0.72),
-  };
+  const secondaryHue = (baseHue + 44) % 360;
+  return makePalette(
+    hslToHex(baseHue, 0.72, 0.5),
+    hslToHex(secondaryHue, 0.68, 0.46),
+    hslToHex(baseHue, 0.86, 0.72),
+    sourceUrl,
+  );
 }
 
-function extractPaletteFromImage(img: HTMLImageElement, seed: string): DynamicPalette {
-  const size = 24;
+/**
+ * Resolves the best CORS-friendly artwork URL for color extraction.
+ * Note: images.metahub.space/poster/* omits Access-Control-Allow-Origin, whereas
+ * images.metahub.space/background/medium/{imdbId}/img returns Access-Control-Allow-Origin: *.
+ */
+export function resolveCorsArtworkUrl(
+  id: string,
+  background?: string,
+  poster?: string,
+): string | undefined {
+  if (/^tt\d+/i.test(id)) {
+    return `https://images.metahub.space/background/medium/${encodeURIComponent(id)}/img`;
+  }
+  if (background && background.trim()) {
+    return background.trim().replace(/^http:\/\//i, 'https://');
+  }
+  if (poster && poster.trim()) {
+    return poster.trim().replace(/^http:\/\//i, 'https://');
+  }
+  return undefined;
+}
+
+function sampleImageData(
+  source: CanvasImageSource,
+  seed: string,
+  sourceUrl: string,
+): DynamicPalette {
+  const size = 32;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx) return fallbackPaletteForKey(seed);
+  if (!ctx) return fallbackPaletteForKey(seed, sourceUrl);
 
-  ctx.drawImage(img, 0, 0, size, size);
+  ctx.drawImage(source, 0, 0, size, size);
   const { data } = ctx.getImageData(0, 0, size, size);
 
   interface Bucket {
@@ -131,11 +180,11 @@ function extractPaletteFromImage(img: HTMLImageElement, seed: string): DynamicPa
     const g = data[i + 1];
     const b = data[i + 2];
     const [h, s, l] = rgbToHsl(r, g, b);
-    // Reject near-black, near-white, and desaturated greys
-    if (l < 0.1 || l > 0.86 || s < 0.18) continue;
+    // Reject near-black, near-white, and dull greys
+    if (l < 0.08 || l > 0.88 || s < 0.14) continue;
 
-    const satScore = clamp(s, 0.18, 0.96);
-    const lumScore = 1 - Math.abs(l - 0.46) * 1.45;
+    const satScore = clamp(s, 0.14, 0.96);
+    const lumScore = 1 - Math.abs(l - 0.45) * 1.4;
     const weight = Math.max(0.05, satScore * satScore * Math.max(0.15, lumScore));
     const bin = Math.floor(h / 20) % 18;
     const existing = buckets.get(bin);
@@ -145,11 +194,17 @@ function extractPaletteFromImage(img: HTMLImageElement, seed: string): DynamicPa
       existing.gSum += g * weight;
       existing.bSum += b * weight;
     } else {
-      buckets.set(bin, { weight, rSum: r * weight, gSum: g * weight, bSum: b * weight, hue: bin * 20 + 10 });
+      buckets.set(bin, {
+        weight,
+        rSum: r * weight,
+        gSum: g * weight,
+        bSum: b * weight,
+        hue: bin * 20 + 10,
+      });
     }
   }
 
-  if (buckets.size === 0) return fallbackPaletteForKey(seed);
+  if (buckets.size === 0) return fallbackPaletteForKey(seed, sourceUrl);
 
   const ranked = Array.from(buckets.values()).sort((a, b) => b.weight - a.weight);
   const primaryBucket = ranked[0];
@@ -159,7 +214,7 @@ function extractPaletteFromImage(img: HTMLImageElement, seed: string): DynamicPa
     primaryBucket.bSum / primaryBucket.weight,
   );
 
-  // Choose a visually distinct secondary hue cluster when available
+  // Pick a distinct secondary hue cluster (>= 32° away) when present
   const secondaryBucket =
     ranked.find((b) => hueDistance(b.hue, pH) >= 32) ??
     ranked[1] ??
@@ -177,56 +232,92 @@ function extractPaletteFromImage(img: HTMLImageElement, seed: string): DynamicPa
     sS = clamp(bs, 0.42, 0.86);
   }
 
-  return {
-    primary: hslToHex(pH, clamp(pS, 0.48, 0.86), 0.52),
-    secondary: hslToHex(sH, sS, 0.48),
-    accent: hslToHex(pH, clamp(pS + 0.14, 0.62, 0.92), 0.72),
-  };
+  return makePalette(
+    hslToHex(pH, clamp(pS, 0.46, 0.88), 0.50),
+    hslToHex(sH, sS, 0.46),
+    hslToHex(pH, clamp(pS + 0.14, 0.62, 0.92), 0.72),
+    sourceUrl,
+  );
 }
 
 /**
- * Extracts and caches a coordinated cinematic palette from movie artwork.
- * Never rejects; falls back gracefully on CORS restrictions or network failure.
+ * Extracts and caches a coordinated cinematic palette from movie artwork using a
+ * clean CORS fetch() -> createImageBitmap() pipeline so non-CORS <img> caches
+ * never taint the canvas. Honors AbortSignal for rapid navigation cancellation.
  */
-export function extractArtworkPalette(artworkUrl: string | undefined, seedKey: string): Promise<DynamicPalette> {
+export async function extractArtworkPalette(
+  artworkUrl: string | undefined,
+  seedKey: string,
+  signal?: AbortSignal,
+): Promise<DynamicPalette> {
   if (!artworkUrl) {
-    return Promise.resolve(fallbackPaletteForKey(seedKey));
+    return fallbackPaletteForKey(seedKey);
   }
   const cacheKey = artworkUrl.trim();
   const cached = paletteCache.get(cacheKey);
-  if (cached) return Promise.resolve(cached);
+  if (cached) return cached;
 
-  const existing = inflightRequests.get(cacheKey);
-  if (existing) return existing;
+  try {
+    const response = await fetch(cacheKey, {
+      mode: 'cors',
+      credentials: 'omit',
+      signal,
+    });
+    if (!response.ok) {
+      return touchCache(cacheKey, fallbackPaletteForKey(seedKey, cacheKey));
+    }
+    const blob = await response.blob();
+    if (signal?.aborted) {
+      return fallbackPaletteForKey(seedKey, cacheKey);
+    }
 
-  const promise = new Promise<DynamicPalette>((resolve) => {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.decoding = 'async';
-
-    const finish = (palette: DynamicPalette) => {
-      inflightRequests.delete(cacheKey);
-      resolve(touchCache(cacheKey, palette));
-    };
-
-    const timeout = window.setTimeout(() => finish(fallbackPaletteForKey(seedKey)), 3500);
-
-    img.onload = () => {
-      window.clearTimeout(timeout);
+    if (typeof createImageBitmap === 'function') {
+      const bitmap = await createImageBitmap(blob);
       try {
-        finish(extractPaletteFromImage(img, seedKey));
-      } catch {
-        // Canvas tainted by CORS header; fall back cleanly to deterministic cinematic palette
-        finish(fallbackPaletteForKey(seedKey));
+        return touchCache(cacheKey, sampleImageData(bitmap, seedKey, cacheKey));
+      } finally {
+        bitmap.close?.();
       }
-    };
-    img.onerror = () => {
-      window.clearTimeout(timeout);
-      finish(fallbackPaletteForKey(seedKey));
-    };
-    img.src = cacheKey;
-  });
+    }
 
-  inflightRequests.set(cacheKey, promise);
-  return promise;
+    // Fallback for older browsers / TV WebViews without createImageBitmap
+    const objectUrl = URL.createObjectURL(blob);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = reject;
+        el.src = objectUrl;
+      });
+      return touchCache(cacheKey, sampleImageData(img, seedKey, cacheKey));
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  } catch (err) {
+    if ((err as { name?: string })?.name === 'AbortError') {
+      throw err;
+    }
+    return fallbackPaletteForKey(seedKey, cacheKey);
+  }
+}
+
+/** Applies the active palette to document root CSS variables for global consistency. */
+export function applyGlobalPaletteVars(palette: DynamicPalette): void {
+  const root = document.documentElement.style;
+  root.setProperty('--ag-dyn-1', palette.primary);
+  root.setProperty('--ag-dyn-2', palette.secondary);
+  root.setProperty('--ag-dyn-accent', palette.accent);
+  root.setProperty('--ag-dyn-1-rgb', palette.primaryRgb);
+  root.setProperty('--ag-dyn-2-rgb', palette.secondaryRgb);
+  root.setProperty('--ag-dyn-accent-rgb', palette.accentRgb);
+}
+
+export function clearGlobalPaletteVars(): void {
+  const root = document.documentElement.style;
+  root.removeProperty('--ag-dyn-1');
+  root.removeProperty('--ag-dyn-2');
+  root.removeProperty('--ag-dyn-accent');
+  root.removeProperty('--ag-dyn-1-rgb');
+  root.removeProperty('--ag-dyn-2-rgb');
+  root.removeProperty('--ag-dyn-accent-rgb');
 }

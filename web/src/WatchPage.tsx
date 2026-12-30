@@ -16,8 +16,11 @@ import {
 import { supabase } from './supabase';
 import type { InterfaceModeId } from './aether_glass/interfaceMode';
 import {
+  applyGlobalPaletteVars,
+  clearGlobalPaletteVars,
   DEFAULT_DYNAMIC_PALETTE,
   extractArtworkPalette,
+  resolveCorsArtworkUrl,
   type DynamicPalette,
 } from './aether_glass/dynamicColor';
 import './aether_glass/aetherGlass.css';
@@ -480,14 +483,22 @@ export default function WatchPage({
 
   useEffect(() => {
     if (interfaceMode !== 'aether_glass' || !meta) return;
-    let cancelled = false;
-    extractArtworkPalette(meta.background || meta.poster, `${mediaType}:${mediaId}`).then((next) => {
-      if (!cancelled) setPalette(next);
-    });
+    const controller = new AbortController();
+    let active = true;
+    const artworkUrl = resolveCorsArtworkUrl(meta.id, meta.background, meta.poster);
+    extractArtworkPalette(artworkUrl, `${mediaType}:${mediaId}`, controller.signal)
+      .then((next) => {
+        if (!active || controller.signal.aborted) return;
+        setPalette(next);
+        applyGlobalPaletteVars(next);
+      })
+      .catch(() => {});
     return () => {
-      cancelled = true;
+      active = false;
+      controller.abort();
+      clearGlobalPaletteVars();
     };
-  }, [interfaceMode, meta?.background, meta?.poster, mediaType, mediaId]);
+  }, [interfaceMode, meta?.id, meta?.background, meta?.poster, mediaType, mediaId]);
 
   return (
     <main
@@ -498,6 +509,9 @@ export default function WatchPage({
               '--ag-dyn-1': palette.primary,
               '--ag-dyn-2': palette.secondary,
               '--ag-dyn-accent': palette.accent,
+              '--ag-dyn-1-rgb': palette.primaryRgb,
+              '--ag-dyn-2-rgb': palette.secondaryRgb,
+              '--ag-dyn-accent-rgb': palette.accentRgb,
             } as React.CSSProperties)
           : undefined
       }

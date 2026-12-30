@@ -25,8 +25,11 @@ import {
 } from './GlassComponents';
 import type { InterfaceModeId } from './interfaceMode';
 import {
+  applyGlobalPaletteVars,
+  clearGlobalPaletteVars,
   DEFAULT_DYNAMIC_PALETTE,
   extractArtworkPalette,
+  resolveCorsArtworkUrl,
   type DynamicPalette,
 } from './dynamicColor';
 import './aetherGlass.css';
@@ -144,8 +147,17 @@ export default function AetherGlassApp({
   const [addons, setAddons] = useState<SavedAddon[]>([]);
   const [focusedMedia, setFocusedMedia] = useState<GlassMediaItem | null>(null);
   const [heroActiveMedia, setHeroActiveMedia] = useState<GlassMediaItem | null>(null);
-  const [palette, setPalette] = useState<DynamicPalette>(DEFAULT_DYNAMIC_PALETTE);
+  const [paletteLayers, setPaletteLayers] = useState<{
+    active: 0 | 1;
+    palettes: [DynamicPalette, DynamicPalette];
+  }>({
+    active: 0,
+    palettes: [DEFAULT_DYNAMIC_PALETTE, DEFAULT_DYNAMIC_PALETTE],
+  });
+  const activePalette = paletteLayers.palettes[paletteLayers.active];
   const blurClearTimerRef = useRef<number | null>(null);
+  const requestSeqRef = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
 
   const handleFocusMedia = (item: GlassMediaItem) => {
     if (blurClearTimerRef.current !== null) {
@@ -162,26 +174,82 @@ export default function AetherGlassApp({
     blurClearTimerRef.current = window.setTimeout(() => {
       setFocusedMedia(null);
       blurClearTimerRef.current = null;
-    }, 180);
+    }, 200);
+  };
+
+  // Arrow-key / TV remote D-pad navigation across cards in a rail or grid
+  const handleCardCollectionKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const target = e.target as HTMLElement | null;
+    const cards = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('.ag-card-art'));
+    const idx = target ? cards.indexOf(target) : -1;
+    if (idx === -1) return;
+    const nextIdx = e.key === 'ArrowRight' ? idx + 1 : idx - 1;
+    if (nextIdx >= 0 && nextIdx < cards.length) {
+      e.preventDefault();
+      cards[nextIdx].focus();
+    }
   };
 
   const paletteTarget = detailsItem ?? focusedMedia ?? heroActiveMedia;
 
+  const commitPalette = (next: DynamicPalette) => {
+    applyGlobalPaletteVars(next);
+    setPaletteLayers((prev) => {
+      const current = prev.palettes[prev.active];
+      if (
+        current.primary === next.primary &&
+        current.secondary === next.secondary &&
+        current.sourceUrl === next.sourceUrl
+      ) {
+        return prev;
+      }
+      const nextSlot: 0 | 1 = prev.active === 0 ? 1 : 0;
+      const nextPalettes: [DynamicPalette, DynamicPalette] = [prev.palettes[0], prev.palettes[1]];
+      nextPalettes[nextSlot] = next;
+      return { active: nextSlot, palettes: nextPalettes };
+    });
+  };
+
+  useEffect(() => {
+    applyGlobalPaletteVars(DEFAULT_DYNAMIC_PALETTE);
+    return () => {
+      abortRef.current?.abort();
+      clearGlobalPaletteVars();
+    };
+  }, []);
+
   useEffect(() => {
     if (!paletteTarget) {
-      setPalette(DEFAULT_DYNAMIC_PALETTE);
+      requestSeqRef.current += 1;
+      abortRef.current?.abort();
+      commitPalette(DEFAULT_DYNAMIC_PALETTE);
       return;
     }
-    let cancelled = false;
-    const artwork = paletteTarget.background || paletteTarget.poster;
-    const timer = window.setTimeout(() => {
-      extractArtworkPalette(artwork, `${paletteTarget.mediaType}:${paletteTarget.id}`).then((next) => {
-        if (!cancelled) setPalette(next);
+
+    const seq = ++requestSeqRef.current;
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    const artworkUrl = resolveCorsArtworkUrl(
+      paletteTarget.id,
+      paletteTarget.background,
+      paletteTarget.poster,
+    );
+    const seedKey = `${paletteTarget.mediaType}:${paletteTarget.id}`;
+
+    extractArtworkPalette(artworkUrl, seedKey, controller.signal)
+      .then((next) => {
+        if (seq !== requestSeqRef.current || controller.signal.aborted) return;
+        commitPalette(next);
+      })
+      .catch(() => {
+        // Ignored when aborted by a newer movie focus event
       });
-    }, 85);
+
     return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
+      controller.abort();
     };
   }, [paletteTarget?.id, paletteTarget?.mediaType, paletteTarget?.background, paletteTarget?.poster]);
 
@@ -360,7 +428,7 @@ export default function AetherGlassApp({
     return (
       <section className="ag-section">
         <GlassSectionHeader title={title} subtitle={subtitle} actionLabel={actionLabel} onAction={onAction} />
-        <div className="ag-rail">
+        <div className="ag-rail" onKeyDown={handleCardCollectionKeyDown}>
           {items.map((item) => (
             <GlassMovieCard
               key={`${title}-${item.mediaType}-${item.id}`}
@@ -377,18 +445,42 @@ export default function AetherGlassApp({
     );
   };
 
+  const buildWashBackground = (p: DynamicPalette): string =>
+    `radial-gradient(ellipse 72% 58% at 14% 12%, rgba(${p.primaryRgb}, 0.42), transparent 68%),` +
+    `radial-gradient(ellipse 64% 52% at 88% 20%, rgba(${p.secondaryRgb}, 0.36), transparent 68%),` +
+    `radial-gradient(ellipse 56% 46% at 50% 94%, rgba(${p.primaryRgb}, 0.22), transparent 72%)`;
+
   return (
     <div
       className="ag-root"
       style={
         {
-          '--ag-dyn-1': palette.primary,
-          '--ag-dyn-2': palette.secondary,
-          '--ag-dyn-accent': palette.accent,
+          '--ag-dyn-1': activePalette.primary,
+          '--ag-dyn-2': activePalette.secondary,
+          '--ag-dyn-accent': activePalette.accent,
+          '--ag-dyn-1-rgb': activePalette.primaryRgb,
+          '--ag-dyn-2-rgb': activePalette.secondaryRgb,
+          '--ag-dyn-accent-rgb': activePalette.accentRgb,
         } as React.CSSProperties
       }
     >
       <div className="ag-ambient-layer" aria-hidden="true">
+        {([0, 1] as const).map((slot) => {
+          const p = paletteLayers.palettes[slot];
+          const isVisible = paletteLayers.active === slot;
+          return (
+            <React.Fragment key={slot}>
+              <div
+                className={`ag-ambient-backdrop${isVisible && p.sourceUrl ? ' visible' : ''}`}
+                style={p.sourceUrl ? { backgroundImage: `url("${p.sourceUrl}")` } : undefined}
+              />
+              <div
+                className={`ag-ambient-wash${isVisible ? ' visible' : ''}`}
+                style={{ background: buildWashBackground(p) }}
+              />
+            </React.Fragment>
+          );
+        })}
         <div className="ag-ambient-orb ag-ambient-orb-primary" />
         <div className="ag-ambient-orb ag-ambient-orb-secondary" />
         <div className="ag-ambient-scrim" />
@@ -456,7 +548,7 @@ export default function AetherGlassApp({
                 title={nav === 'discover' ? 'Discover' : nav === 'movies' ? 'Movies' : 'TV Shows'}
                 subtitle={nav === 'tv' ? `${popularSeries.length} series loaded` : `${popularMovies.length} movies loaded`}
               />
-              <div className="ag-grid">
+              <div className="ag-grid" onKeyDown={handleCardCollectionKeyDown}>
                 {(nav === 'tv' ? popularSeries : popularMovies).map((item) => (
                   <GlassMovieCard
                     key={`${nav}-${item.mediaType}-${item.id}`}
