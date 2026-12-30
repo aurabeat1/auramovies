@@ -789,10 +789,23 @@ class SearchViewModel @Inject constructor(
     }
 
     private fun List<MetaPreview>.withImdbPosterFallback(): List<MetaPreview> = map { item ->
-        if (item.poster.isNullOrBlank() && item.id.startsWith("tt", ignoreCase = true) && item.id.length > 2 && item.id[2].isDigit()) {
-            item.copy(poster = "https://images.metahub.space/poster/small/${item.id}/img")
-        } else {
-            item
+        val cleaned = item.poster?.trim()?.takeIf { it.isNotEmpty() }
+        val fallbackRaw = item.rawPosterUrl?.trim()?.takeIf { it.isNotEmpty() }
+        when {
+            cleaned != null && cleaned.startsWith("http://", ignoreCase = true) ->
+                item.copy(poster = "https://" + cleaned.substring(7))
+            cleaned != null -> if (cleaned == item.poster) item else item.copy(poster = cleaned)
+            fallbackRaw != null -> {
+                val httpsFallback = if (fallbackRaw.startsWith("http://", ignoreCase = true)) {
+                    "https://" + fallbackRaw.substring(7)
+                } else {
+                    fallbackRaw
+                }
+                item.copy(poster = httpsFallback)
+            }
+            item.id.startsWith("tt", ignoreCase = true) && item.id.length > 2 && item.id[2].isDigit() ->
+                item.copy(poster = "https://images.metahub.space/poster/small/${item.id.trim()}/img")
+            else -> item
         }
     }
 

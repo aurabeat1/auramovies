@@ -307,11 +307,22 @@ export default function AuraWebPage({
         ]);
         if (!active) return;
 
+        const resolveCatalogPoster = (rawPoster: unknown, id: string): string | undefined => {
+          if (typeof rawPoster === 'string' && rawPoster.trim()) {
+            return rawPoster.trim().replace(/^http:\/\//i, 'https://');
+          }
+          if (/^tt\d+/i.test(id)) {
+            return `https://images.metahub.space/poster/small/${encodeURIComponent(id)}/img`;
+          }
+          return undefined;
+        };
+
         const baseItems: CatalogItem[] = [];
         if (moviesRes.status === 'fulfilled' && Array.isArray(moviesRes.value?.metas)) {
           moviesRes.value.metas.forEach((m: Record<string, unknown>, idx: number) => {
+            const id = String(m.id ?? `m-${idx}`);
             baseItems.push({
-              id: String(m.id ?? `m-${idx}`),
+              id,
               title: String(m.name ?? m.title ?? 'Untitled'),
               year: String(m.releaseInfo ?? m.year ?? '').slice(0, 4) || '—',
               category: 'Movies',
@@ -320,7 +331,7 @@ export default function AuraWebPage({
               quality: 'HD',
               description: String(m.description ?? 'Click Play to load all available qualities and streams.'),
               gradient: CARD_GRADIENTS[idx % CARD_GRADIENTS.length],
-              poster: typeof m.poster === 'string' ? m.poster : undefined,
+              poster: resolveCatalogPoster(m.poster, id),
               mediaType: 'movie',
               catalogBaseUrl: CINEMETA_BASE,
               license: 'Cinemeta',
@@ -329,8 +340,9 @@ export default function AuraWebPage({
         }
         if (seriesRes.status === 'fulfilled' && Array.isArray(seriesRes.value?.metas)) {
           seriesRes.value.metas.forEach((m: Record<string, unknown>, idx: number) => {
+            const id = String(m.id ?? `s-${idx}`);
             baseItems.push({
-              id: String(m.id ?? `s-${idx}`),
+              id,
               title: String(m.name ?? m.title ?? 'Untitled'),
               year: String(m.releaseInfo ?? m.year ?? '').slice(0, 4) || '—',
               category: 'Series',
@@ -339,7 +351,7 @@ export default function AuraWebPage({
               quality: 'HD',
               description: String(m.description ?? 'Click Play to choose an episode and view all qualities.'),
               gradient: CARD_GRADIENTS[(idx + 2) % CARD_GRADIENTS.length],
-              poster: typeof m.poster === 'string' ? m.poster : undefined,
+              poster: resolveCatalogPoster(m.poster, id),
               mediaType: 'series',
               catalogBaseUrl: CINEMETA_BASE,
               license: 'Cinemeta',
@@ -764,9 +776,10 @@ export default function AuraWebPage({
               >
                 {item.poster && (
                   <img
+                    key={`${item.id}-${item.poster}`}
                     src={item.poster}
                     alt={item.title}
-                    loading="lazy"
+                    loading="eager"
                     decoding="async"
                     style={{
                       position: 'absolute',
@@ -778,12 +791,23 @@ export default function AuraWebPage({
                     }}
                     onError={(e) => {
                       const img = e.currentTarget;
-                      const fallbackUrl = /^tt\d+/i.test(item.id)
-                        ? `https://images.metahub.space/poster/small/${encodeURIComponent(item.id)}/img`
-                        : '';
-                      if (fallbackUrl && !img.dataset.fallbackTried && img.src !== fallbackUrl) {
-                        img.dataset.fallbackTried = '1';
-                        img.src = fallbackUrl;
+                      if (!/^tt\d+/i.test(item.id)) {
+                        img.style.display = 'none';
+                        return;
+                      }
+                      const enc = encodeURIComponent(item.id);
+                      const fallbacks = [
+                        `https://images.metahub.space/poster/small/${enc}/img`,
+                        `https://images.metahub.space/poster/medium/${enc}/img`,
+                        `https://live.metahub.space/poster/small/${enc}/img`,
+                      ];
+                      let idx = Number(img.dataset.fallbackIdx || '0');
+                      while (idx < fallbacks.length && img.src === fallbacks[idx]) {
+                        idx += 1;
+                      }
+                      if (idx < fallbacks.length) {
+                        img.dataset.fallbackIdx = String(idx + 1);
+                        img.src = fallbacks[idx];
                       } else {
                         img.style.display = 'none';
                       }

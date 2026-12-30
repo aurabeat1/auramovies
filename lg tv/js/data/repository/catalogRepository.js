@@ -231,13 +231,23 @@ class CatalogRepository {
     const posterShape = String(meta.posterShape || "")
       .trim()
       .toLowerCase();
+    const id = meta.id || "";
+    const rawPoster = meta._rawPosterUrl || meta.rawPosterUrl || null;
+    const rawPosterCleaned = typeof meta.poster === "string" && meta.poster.trim() ? meta.poster.trim() : null;
+    const normalizedPoster = rawPosterCleaned
+      ? rawPosterCleaned.replace(/^http:\/\//i, "https://")
+      : typeof rawPoster === "string" && rawPoster.trim()
+        ? rawPoster.trim().replace(/^http:\/\//i, "https://")
+        : /^tt\d+/i.test(String(id).trim())
+          ? `https://images.metahub.space/poster/small/${encodeURIComponent(String(id).trim())}/img`
+          : null;
     return {
-      id: meta.id || "",
+      id,
       name: meta.name || "Untitled",
       type: meta.type || "",
-      poster: meta.poster || null,
+      poster: normalizedPoster,
       posterShape: posterShape === "landscape" || posterShape === "square" ? posterShape : "poster",
-      rawPosterUrl: meta._rawPosterUrl || meta.rawPosterUrl || null,
+      rawPosterUrl: rawPoster,
       background: meta.background || null,
       landscapePoster: meta.landscapePoster || null,
       logo: normalizeTmdbLogoUrl(meta.logo) || null,

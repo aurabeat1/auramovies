@@ -44,11 +44,12 @@ internal object HomeCatalogParser {
                 }
 
                 val landscapePoster = meta.string("landscapePoster")?.takeIf { it.isNotBlank() }
+                val rawPoster = meta.string("poster")?.trim()?.takeIf { it.isNotEmpty() }
                 val item = MetaPreview(
                     id = id,
                     type = type,
                     name = name,
-                    poster = meta.string("poster"),
+                    poster = resolvePosterWithFallback(rawPoster, id),
                     banner = meta.string("banner") ?: meta.string("background") ?: landscapePoster,
                     logo = meta.string("logo"),
                     posterShape = meta.string("posterShape").toPosterShape(),
@@ -60,6 +61,7 @@ internal object HomeCatalogParser {
                         genre.jsonPrimitive.contentOrNull?.takeIf { it.isNotBlank() }
                     },
                     landscapePoster = landscapePoster,
+                    rawPosterUrl = rawPoster?.let { normalizeHttpsUrl(it) },
                     runtime = meta.string("runtime")?.trim()?.takeIf { it.isNotBlank() },
                     status = meta.string("status")?.trim()?.takeIf { it.isNotBlank() },
                 )
@@ -86,6 +88,19 @@ internal object HomeCatalogParser {
             "landscape" -> PosterShape.Landscape
             else -> PosterShape.Poster
         }
+
+    private fun normalizeHttpsUrl(url: String): String =
+        if (url.startsWith("http://", ignoreCase = true)) "https://" + url.substring(7) else url
+
+    private fun resolvePosterWithFallback(rawPoster: String?, id: String): String? {
+        if (!rawPoster.isNullOrBlank()) return normalizeHttpsUrl(rawPoster)
+        val trimmedId = id.trim()
+        return if (trimmedId.startsWith("tt", ignoreCase = true) && trimmedId.length > 2 && trimmedId[2].isDigit()) {
+            "https://images.metahub.space/poster/small/$trimmedId/img"
+        } else {
+            null
+        }
+    }
 }
 
 data class ParsedCatalogResponse(

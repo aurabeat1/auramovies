@@ -315,7 +315,7 @@ export function createSearchScreenMethods02() {
               ${(row.items || [])
                 .map((item) => customPosterForItem(item, "search"))
                 .map(
-                  (item) => `
+                  (item, itemIndex) => `
                 <article class="search-result-card focusable"
                          data-action="openDetail"
                          data-item-id="${escapeHtml(item.id || "")}"
@@ -329,7 +329,7 @@ export function createSearchScreenMethods02() {
                          data-catalog-type="${escapeHtml(row.type || item.catalogType || "")}"
                          data-row-key="${escapeHtml(rowKey)}">
                   <div class="search-result-poster-wrap">
-                    ${item.poster ? `<img class="search-result-poster" ${posterFallbackAttributes(item)} src="${escapeHtml(item.poster)}" alt="" loading="lazy" decoding="async" />` : `<div class="search-result-poster placeholder"></div>`}
+                    ${item.poster ? `<img class="search-result-poster" ${posterFallbackAttributes(item)} src="${escapeHtml(item.poster)}" alt="" loading="${itemIndex < 8 ? "eager" : "lazy"}" decoding="async" />` : `<div class="search-result-poster placeholder"></div>`}
                     ${
                       typeof renderTitleStatusBadge === "function"
                         ? renderTitleStatusBadge(item, screen.watchedTitleIds)

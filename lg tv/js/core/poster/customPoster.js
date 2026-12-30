@@ -213,6 +213,27 @@ export function installCustomPosterFallback() {
           return;
         }
       }
+      // Loop-safe fallback chain for broken HTTP / metahub poster URLs (Home, Search, Discover)
+      const currentSrc = String(image.getAttribute("src") || image.src || "").trim();
+      const retryStage = String(image.dataset?.mhRetry || "");
+      let nextFallback = "";
+      let nextStage = "";
+      if (/^http:\/\//i.test(currentSrc) && !retryStage.includes("https")) {
+        nextFallback = currentSrc.replace(/^http:\/\//i, "https://");
+        nextStage = "https";
+      } else if (/images\.metahub\.space\/poster\/small\//i.test(currentSrc) && !retryStage.includes("medium")) {
+        nextFallback = currentSrc.replace(/\/poster\/small\//i, "/poster/medium/");
+        nextStage = "medium";
+      } else if (/images\.metahub\.space\/poster\/medium\//i.test(currentSrc) && !retryStage.includes("live")) {
+        nextFallback = currentSrc.replace(/images\.metahub\.space\/poster\/medium\//i, "live.metahub.space/poster/small/");
+        nextStage = "live";
+      }
+      if (nextFallback && nextFallback !== currentSrc) {
+        image.dataset.mhRetry = retryStage ? `${retryStage},${nextStage}` : nextStage;
+        event.stopImmediatePropagation();
+        image.src = nextFallback;
+        return;
+      }
       // Out of fallbacks: Chromium would draw the alt text over a broken frame.
       // Leave the empty card surface instead, like Android TV's failed artwork.
       // Logos keep their alt text; callers render the title in their place.

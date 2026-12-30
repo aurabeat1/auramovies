@@ -644,10 +644,11 @@ export default function AetherGlassApp({
                         onScroll={handleRailScroll(category)}
                         onKeyDown={handleCardCollectionKeyDown}
                       >
-                        {combined.map((item) => (
+                        {combined.map((item, cardIdx) => (
                           <div key={`${category.id}-${item.mediaType}-${item.id}`} className="ag-rail-card-wrap">
                             <GlassMovieCard
                               item={item}
+                              eager={cardIdx < 8}
                               inWatchlist={watchlistIds.has(`${item.mediaType}:${item.id}`)}
                               onOpen={(it) => void openItemWithHistory(it)}
                               onToggleWatchlist={toggleWatchlist}
@@ -759,10 +760,11 @@ export default function AetherGlassApp({
                 </div>
               ) : (
                 <div className="ag-grid">
-                  {filteredSearch.map((item) => (
+                  {filteredSearch.map((item, idx) => (
                     <GlassMovieCard
                       key={`search-${item.mediaType}-${item.id}`}
                       item={item}
+                      eager={idx < 12}
                       inWatchlist={watchlistIds.has(`${item.mediaType}:${item.id}`)}
                       onOpen={(it) => setDetailsItem(it)}
                       onToggleWatchlist={toggleWatchlist}

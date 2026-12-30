@@ -488,10 +488,14 @@ object SearchRepository {
             it.patternForScreen(com.auramovies.app.core.poster.CustomPosterScreen.SEARCH)
         }
         val items = page.items.withCustomPosterUrls(posterPattern).map { item ->
-            if (item.poster.isNullOrBlank() && item.id.startsWith("tt", ignoreCase = true)) {
-                item.copy(poster = "https://images.metahub.space/poster/small/${item.id}/img")
-            } else {
-                item
+            val cleaned = item.poster?.trim()?.takeIf { it.isNotEmpty() }
+            when {
+                cleaned != null && cleaned.startsWith("http://", ignoreCase = true) ->
+                    item.copy(poster = "https://" + cleaned.substring(7))
+                cleaned != null -> if (cleaned == item.poster) item else item.copy(poster = cleaned)
+                item.id.startsWith("tt", ignoreCase = true) && item.id.length > 2 && item.id[2].isDigit() ->
+                    item.copy(poster = "https://images.metahub.space/poster/small/${item.id.trim()}/img")
+                else -> item
             }
         }
         require(items.isNotEmpty()) {
@@ -581,7 +585,17 @@ object SearchRepository {
                             repo.ensureLoaded()
                             repo.patternForScreen(com.auramovies.app.core.poster.CustomPosterScreen.SEARCH)
                         }
-                        items.withCustomPosterUrls(pattern)
+                        items.withCustomPosterUrls(pattern).map { item ->
+                            val cleaned = item.poster?.trim()?.takeIf { it.isNotEmpty() }
+                            when {
+                                cleaned != null && cleaned.startsWith("http://", ignoreCase = true) ->
+                                    item.copy(poster = "https://" + cleaned.substring(7))
+                                cleaned != null -> if (cleaned == item.poster) item else item.copy(poster = cleaned)
+                                item.id.startsWith("tt", ignoreCase = true) && item.id.length > 2 && item.id[2].isDigit() ->
+                                    item.copy(poster = "https://images.metahub.space/poster/small/${item.id.trim()}/img")
+                                else -> item
+                            }
+                        }
                     }
                     val supportsPagination = selectedCatalog.supportsPagination || page.rawItemCount >= CATALOG_PAGE_SIZE
                     val loadedNewItems = reset || mergedItems.size > latest.items.size

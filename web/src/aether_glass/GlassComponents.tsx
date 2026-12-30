@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Bookmark,
   BookmarkCheck,
@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Eye,
+  Film,
   Info,
   Layers,
   Play,
@@ -38,6 +39,26 @@ export function resolvePosterFallback(rawPoster: unknown, id: string): string | 
   return undefined;
 }
 
+export function buildPosterCandidates(item: Pick<GlassMediaItem, 'id' | 'poster' | 'background'>): string[] {
+  const candidates: string[] = [];
+  const push = (url?: string | null) => {
+    if (typeof url !== 'string') return;
+    const normalized = url.trim().replace(/^http:\/\//i, 'https://');
+    if (normalized && !candidates.includes(normalized)) {
+      candidates.push(normalized);
+    }
+  };
+  push(item.poster);
+  if (/^tt\d+/i.test(item.id)) {
+    const encoded = encodeURIComponent(item.id);
+    push(`https://images.metahub.space/poster/small/${encoded}/img`);
+    push(`https://images.metahub.space/poster/medium/${encoded}/img`);
+    push(`https://live.metahub.space/poster/small/${encoded}/img`);
+  }
+  push(item.background);
+  return candidates;
+}
+
 export function GlassSectionHeader({
   title,
   subtitle,
@@ -68,6 +89,7 @@ export function GlassSectionHeader({
 export function GlassMovieCard({
   item,
   inWatchlist,
+  eager = false,
   onOpen,
   onToggleWatchlist,
   onFocusMedia,
@@ -75,12 +97,27 @@ export function GlassMovieCard({
 }: {
   item: GlassMediaItem;
   inWatchlist: boolean;
+  eager?: boolean;
   onOpen: (item: GlassMediaItem) => void;
   onToggleWatchlist: (item: GlassMediaItem) => void;
   onFocusMedia?: (item: GlassMediaItem) => void;
   onBlurMedia?: () => void;
 }) {
-  const [imgFailed, setImgFailed] = useState(false);
+  const candidates = useMemo(
+    () => buildPosterCandidates({ id: item.id, poster: item.poster, background: item.background }),
+    [item.id, item.poster, item.background],
+  );
+  const candidateKey = candidates.join('|');
+  const [attemptIdx, setAttemptIdx] = useState(0);
+  const [imgLoaded, setImgLoaded] = useState(false);
+
+  useEffect(() => {
+    setAttemptIdx(0);
+    setImgLoaded(false);
+  }, [candidateKey]);
+
+  const activeSrc = candidates[attemptIdx];
+  const allFailed = !activeSrc;
 
   return (
     <article
@@ -105,26 +142,30 @@ export function GlassMovieCard({
           background: 'linear-gradient(155deg, #1d2c4d 0%, #0d1220 100%)',
         }}
       >
-        {item.poster && !imgFailed && (
+        {!allFailed && !imgLoaded && (
+          <div className="ag-card-skeleton" aria-hidden="true" />
+        )}
+        {!allFailed && (
           <img
-            src={item.poster}
+            key={activeSrc}
+            src={activeSrc}
             alt={item.title}
-            loading="lazy"
+            loading={eager ? 'eager' : 'lazy'}
             decoding="async"
-            className="ag-card-img"
-            onError={(e) => {
-              const img = e.currentTarget;
-              const fallback = /^tt\d+/i.test(item.id)
-                ? `https://images.metahub.space/poster/small/${encodeURIComponent(item.id)}/img`
-                : '';
-              if (fallback && !img.dataset.fallbackTried && img.src !== fallback) {
-                img.dataset.fallbackTried = '1';
-                img.src = fallback;
-              } else {
-                setImgFailed(true);
-              }
+            className={`ag-card-img${imgLoaded ? ' loaded' : ''}`}
+            onLoad={() => setImgLoaded(true)}
+            onError={() => {
+              setImgLoaded(false);
+              setAttemptIdx((prev) => prev + 1);
             }}
           />
+        )}
+        {allFailed && (
+          <div className="ag-card-fallback" aria-hidden="true">
+            <Film size={26} />
+            <span>{item.title}</span>
+            {item.year && item.year !== '—' && <small>{item.year}</small>}
+          </div>
         )}
         <button
           type="button"
