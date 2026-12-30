@@ -24,6 +24,8 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.auramovies.app.aether_glass.components.InterfaceSelectorSection
 import com.auramovies.app.core.ui.AppTheme
 import com.auramovies.app.core.ui.AuramoviesBottomSheetActionRow
 import com.auramovies.app.core.ui.AuramoviesModalBottomSheet
@@ -58,6 +60,20 @@ internal fun LazyListScope.appearanceSettingsContent(
     selectedAppLanguage: AppLanguage,
     onAppLanguageSelected: (AppLanguage) -> Unit,
 ) {
+    item(key = "appearance_choose_interface") {
+        val interfaceMode by ThemeSettingsRepository.interfaceMode.collectAsStateWithLifecycle()
+        SettingsSection(
+            title = "Interface",
+            isTablet = isTablet,
+        ) {
+            SettingsGroup(isTablet = isTablet) {
+                InterfaceSelectorSection(
+                    selectedMode = interfaceMode,
+                    onSelectMode = ThemeSettingsRepository::setInterfaceMode,
+                )
+            }
+        }
+    }
     item {
         SettingsSection(
             title = stringResource(Res.string.settings_appearance_section_theme),

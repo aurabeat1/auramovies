@@ -47,6 +47,9 @@ object ThemeSettingsRepository {
     private val _navBarGlowEnabled = MutableStateFlow(true)
     val navBarGlowEnabled: StateFlow<Boolean> = _navBarGlowEnabled.asStateFlow()
 
+    private val _interfaceMode = MutableStateFlow(AppInterfaceMode.DefaultOnFreshInstall)
+    val interfaceMode: StateFlow<AppInterfaceMode> = _interfaceMode.asStateFlow()
+
     private var hasLoaded = false
     private var observesMembership = false
 
@@ -98,6 +101,7 @@ object ThemeSettingsRepository {
         _selectedAppLanguage.value = appLanguage
         _navBarGlowEnabled.value = ThemeSettingsStorage.loadNavBarGlowEnabled() ?: true
         _navBarStyle.value = NavBarStyle.fromKey(ThemeSettingsStorage.loadNavBarStyle())
+        _interfaceMode.value = AppInterfaceMode.fromStoredId(ThemeSettingsStorage.loadInterfaceMode())
     }
 
     fun setTheme(theme: AppTheme) {
@@ -163,6 +167,13 @@ object ThemeSettingsRepository {
         if (_navBarGlowEnabled.value == enabled) return
         _navBarGlowEnabled.value = enabled
         ThemeSettingsStorage.saveNavBarGlowEnabled(enabled)
+    }
+
+    fun setInterfaceMode(mode: AppInterfaceMode) {
+        ensureLoaded()
+        if (_interfaceMode.value == mode) return
+        _interfaceMode.value = mode
+        ThemeSettingsStorage.saveInterfaceMode(mode.id)
     }
 
     private fun observeMembership() {

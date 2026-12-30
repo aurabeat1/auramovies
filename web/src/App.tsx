@@ -15,6 +15,8 @@ import {
 } from 'lucide-react';
 import AuthPage, { type AuthMode } from './AuthPage';
 import AuraWebPage from './AuraWebPage';
+import AetherGlassApp from './aether_glass/AetherGlassApp';
+import { useInterfaceMode } from './aether_glass/interfaceMode';
 import FeaturesShowcase from './FeaturesShowcase';
 import LinkDevicePage from './LinkDevicePage';
 import WatchPage from './WatchPage';
@@ -65,8 +67,23 @@ function AuraLogo({ size = 32 }: { size?: number }) {
   );
 }
 
+class InterfaceErrorBoundary extends React.Component<
+  { fallback: React.ReactNode; children: React.ReactNode },
+  { hasError: boolean }
+> {
+  state = { hasError: false };
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  render() {
+    if (this.state.hasError) return this.props.fallback;
+    return this.props.children;
+  }
+}
+
 export default function App() {
   const [pathname, setPathname] = useState(() => window.location.pathname);
+  const [interfaceMode, setInterfaceMode] = useInterfaceMode();
   const [user, setUser] = useState<User | null>(null);
   const [darkMode, setDarkMode] = useState(() => localStorage.getItem('am-theme') === 'dark');
   const [activeTab, setActiveTab] = useState<PlatformKey>('phone');
@@ -335,9 +352,35 @@ export default function App() {
           mediaType={watchTarget.type}
           mediaId={watchTarget.id}
           onNavigate={navigate}
+          interfaceMode={interfaceMode}
         />
       ) : isAuraWeb ? (
-        <AuraWebPage user={user} onNavigate={navigate} />
+        interfaceMode === 'aether_glass' ? (
+          <InterfaceErrorBoundary
+            fallback={
+              <AuraWebPage
+                user={user}
+                onNavigate={navigate}
+                interfaceMode={interfaceMode}
+                onSelectInterfaceMode={setInterfaceMode}
+              />
+            }
+          >
+            <AetherGlassApp
+              user={user}
+              interfaceMode={interfaceMode}
+              onSelectInterfaceMode={setInterfaceMode}
+              onNavigate={navigate}
+            />
+          </InterfaceErrorBoundary>
+        ) : (
+          <AuraWebPage
+            user={user}
+            onNavigate={navigate}
+            interfaceMode={interfaceMode}
+            onSelectInterfaceMode={setInterfaceMode}
+          />
+        )
       ) : isLinkDevice ? (
         <LinkDevicePage user={user} onNavigate={navigate} />
       ) : authMode ? (

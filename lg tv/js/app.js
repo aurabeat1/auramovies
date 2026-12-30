@@ -56,6 +56,7 @@ import { getDeviceMemoryGb, isLowMemoryDevice } from "./platform/tvPerformancePo
 import { LocalStore } from "./core/storage/localStore.js";
 import { LocalStoreBackup } from "./core/storage/localStoreBackup.js";
 import { CollectionsStore } from "./data/local/collectionsStore.js";
+import { InterfacePreferences } from "./data/local/interfacePreferences.js";
 import { I18n } from "./i18n/index.js";
 import { setPhysicalArrowsProvider } from "./i18n/layoutDirection.js";
 import { SubtitleFontStore } from "./core/player/subtitleFonts.js";
@@ -1019,6 +1020,7 @@ async function bootstrapApp() {
   setupWebOsAppLifecycle();
 
   ThemeManager.apply();
+  InterfacePreferences.applyToDocument();
   I18n.apply();
   // Tizen fast path: Chromium 56 has no requestIdleCallback, so the warmup
   // timer fires mid Home-catalog paint and parses ~1-2MB of HLS+DASH on the

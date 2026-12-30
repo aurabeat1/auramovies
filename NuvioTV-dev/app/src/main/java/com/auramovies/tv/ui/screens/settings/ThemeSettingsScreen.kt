@@ -264,6 +264,86 @@ fun ThemeSettingsContent(
 
             SettingsGroupCard(
                 modifier = Modifier.fillMaxWidth(),
+                title = "Choose Interface",
+                subtitle = "Switch between Aether Glass and the original Default AuraMovies interface"
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min)
+                        .padding(horizontal = AuramoviesTheme.spacing.xs, vertical = AuramoviesTheme.spacing.xs),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    uiState.availableInterfaceModes.forEach { mode ->
+                        val isSelected = mode == uiState.interfaceMode
+                        var isFocused by remember { mutableStateOf(false) }
+                        val cardShape = RoundedCornerShape(AuramoviesTheme.radii.md)
+                        Card(
+                            onClick = { viewModel.onEvent(ThemeSettingsEvent.SelectInterfaceMode(mode)) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .onFocusChanged { isFocused = it.isFocused }
+                                .semantics {
+                                    role = Role.RadioButton
+                                    this.selected = isSelected
+                                },
+                            colors = CardDefaults.colors(
+                                containerColor = AuramoviesTheme.colors.Background,
+                                focusedContainerColor = AuramoviesTheme.colors.Background
+                            ),
+                            border = CardDefaults.border(
+                                border = if (isSelected) Border(
+                                    border = AuramoviesTheme.focusRing.border(AuramoviesTheme.spacing.hairline),
+                                    shape = cardShape
+                                ) else Border.None,
+                                focusedBorder = Border(
+                                    border = AuramoviesTheme.focusRing.border(AuramoviesTheme.spacing.xxs),
+                                    shape = cardShape
+                                )
+                            ),
+                            shape = CardDefaults.shape(cardShape),
+                            scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(AuramoviesTheme.spacing.md)
+                            ) {
+                                Box(modifier = Modifier.fillMaxWidth()) {
+                                    Text(
+                                        text = mode.displayName,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = if (isFocused || isSelected) AuramoviesTheme.colors.TextPrimary else AuramoviesTheme.colors.TextSecondary,
+                                        maxLines = 1,
+                                        modifier = Modifier.align(Alignment.CenterStart)
+                                    )
+                                    if (isSelected) {
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = null,
+                                            tint = AuramoviesTheme.colors.Secondary,
+                                            modifier = Modifier
+                                                .size(16.dp)
+                                                .align(Alignment.CenterEnd)
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(AuramoviesTheme.spacing.xxs))
+                                Text(
+                                    text = mode.description,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = AuramoviesTheme.colors.TextTertiary,
+                                    maxLines = 2
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            SettingsGroupCard(
+                modifier = Modifier.fillMaxWidth(),
                 title = stringResource(R.string.appearance_settings_style),
                 subtitle = stringResource(R.string.appearance_settings_style_subtitle)
             ) {

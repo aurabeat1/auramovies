@@ -6,6 +6,7 @@ import { APP_ICON_OPTIONS, getAppIconOption, setAppIconOption } from "../../../d
 import { queueProfileSettingsCloudSync } from "../../../data/local/profileScopedStore.js";
 import { renderAmbientSection } from "./settingsAmbientSection.js";
 import { DeviceLocalPlayerPreferences } from "../../../data/local/deviceLocalPlayerPreferences.js";
+import { INTERFACE_MODES, InterfacePreferences } from "../../../data/local/interfacePreferences.js";
 
 function scaleUiPx(value) {
   return Number(value) * (Number(globalThis.__AURAMOVIES_WEBOS_UI_PLANE__?.scale) || 1);
@@ -591,9 +592,33 @@ export function createSettingsScreenMethods05() {
         });
       });
       const selectedAppIcon = APP_ICON_OPTIONS.find((option) => option.id === getAppIconOption()) || APP_ICON_OPTIONS[0];
+      const selectedInterfaceMode = InterfacePreferences.get();
 
       return `
           ${this.renderSectionHeader(SECTION_META.find((item) => item.id === "appearance"))}
+          <div class="settings-group-card settings-appearance-group-card">
+            <div class="settings-group-heading">
+              <div class="settings-group-title">${escapeHtml(t("appearance_interface_title", {}, "Choose Interface"))}</div>
+              <div class="settings-group-subtitle">${escapeHtml(t("appearance_interface_subtitle", {}, "Switch between Aether Glass and the original Default AuraMovies interface"))}</div>
+            </div>
+            <div class="settings-choice-card-row" role="radiogroup">
+              ${INTERFACE_MODES.map((mode) => {
+                const focusKey = `appearance:interfaceMode:${mode.id}`;
+                this.actionMap.set(focusKey, () => {
+                  InterfacePreferences.set(mode.id);
+                  this.render();
+                });
+                const selected = selectedInterfaceMode === mode.id;
+                return `
+                <button class="settings-choice-card settings-content-focusable focusable${selected ? " is-selected" : ""}"
+                        role="radio" aria-checked="${selected ? "true" : "false"}" data-zone="content"
+                        ${this.registerAction(focusKey, this.actionMap.get(focusKey))}>
+                  <span class="settings-choice-card-title">${escapeHtml(mode.displayName)}</span>
+                  <span class="settings-choice-card-description">${escapeHtml(mode.description)}</span>
+                </button>`;
+              }).join("")}
+            </div>
+          </div>
           <div class="settings-group-card settings-appearance-group-card settings-theme-grid-card">
             <div class="settings-group-heading">
               <div class="settings-group-title">${escapeHtml(t("appearance_color_theme", {}, "Color Theme"))}</div>

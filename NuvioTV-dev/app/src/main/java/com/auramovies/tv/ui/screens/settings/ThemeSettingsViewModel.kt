@@ -6,6 +6,7 @@ import com.auramovies.tv.data.local.ThemeDataStore
 import com.auramovies.tv.data.repository.MemberAccessRepository
 import com.auramovies.tv.domain.model.AppFont
 import com.auramovies.tv.domain.model.AppIconOption
+import com.auramovies.tv.domain.model.AppInterfaceMode
 import com.auramovies.tv.domain.model.AppTheme
 import com.auramovies.tv.domain.model.CosmeticEntitlements
 import com.auramovies.tv.domain.model.CustomThemeColors
@@ -36,7 +37,9 @@ data class ThemeSettingsUiState(
     val amoledMode: Boolean = false,
     val amoledSurfacesMode: Boolean = false,
     val settingsUiStyle: SettingsUiStyle = SettingsUiStyle.CLASSIC,
-    val availableSettingsUiStyles: List<SettingsUiStyle> = SettingsUiStyle.entries.toList()
+    val availableSettingsUiStyles: List<SettingsUiStyle> = SettingsUiStyle.entries.toList(),
+    val interfaceMode: AppInterfaceMode = AppInterfaceMode.DefaultOnFreshInstall,
+    val availableInterfaceModes: List<AppInterfaceMode> = AppInterfaceMode.entries.toList(),
 )
 
 sealed class ThemeSettingsEvent {
@@ -46,6 +49,7 @@ sealed class ThemeSettingsEvent {
     data class ToggleAmoledMode(val enabled: Boolean) : ThemeSettingsEvent()
     data class ToggleAmoledSurfacesMode(val enabled: Boolean) : ThemeSettingsEvent()
     data class SelectSettingsUiStyle(val style: SettingsUiStyle) : ThemeSettingsEvent()
+    data class SelectInterfaceMode(val mode: AppInterfaceMode) : ThemeSettingsEvent()
     data object DismissAppIconFailure : ThemeSettingsEvent()
 }
 
@@ -133,6 +137,15 @@ class ThemeSettingsViewModel @Inject constructor(
                     }
                 }
         }
+        viewModelScope.launch {
+            themeDataStore.interfaceMode
+                .distinctUntilChanged()
+                .collectLatest { mode ->
+                    _uiState.update { state ->
+                        if (state.interfaceMode == mode) state else state.copy(interfaceMode = mode)
+                    }
+                }
+        }
     }
 
     private fun currentTheme(): AppTheme {
@@ -147,6 +160,7 @@ class ThemeSettingsViewModel @Inject constructor(
             is ThemeSettingsEvent.ToggleAmoledMode -> setAmoledMode(event.enabled)
             is ThemeSettingsEvent.ToggleAmoledSurfacesMode -> setAmoledSurfacesMode(event.enabled)
             is ThemeSettingsEvent.SelectSettingsUiStyle -> selectSettingsUiStyle(event.style)
+            is ThemeSettingsEvent.SelectInterfaceMode -> selectInterfaceMode(event.mode)
             ThemeSettingsEvent.DismissAppIconFailure -> appIconManager.clearFailure()
         }
     }
@@ -195,6 +209,13 @@ class ThemeSettingsViewModel @Inject constructor(
         restoreStyleFocus = true
         viewModelScope.launch {
             themeDataStore.setSettingsUiStyle(style)
+        }
+    }
+
+    private fun selectInterfaceMode(mode: AppInterfaceMode) {
+        if (_uiState.value.interfaceMode == mode) return
+        viewModelScope.launch {
+            themeDataStore.setInterfaceMode(mode)
         }
     }
 }

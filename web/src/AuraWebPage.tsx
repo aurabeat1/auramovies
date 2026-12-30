@@ -20,6 +20,9 @@ import {
   X,
 } from 'lucide-react';
 import { supabase } from './supabase';
+import { InterfaceSelectorCards } from './aether_glass/GlassComponents';
+import type { InterfaceModeId } from './aether_glass/interfaceMode';
+import './aether_glass/aetherGlass.css';
 
 export interface CatalogItem {
   id: string;
@@ -60,6 +63,8 @@ interface StreamAddon {
 interface AuraWebPageProps {
   user: User | null;
   onNavigate: (path: string) => void;
+  interfaceMode?: InterfaceModeId;
+  onSelectInterfaceMode?: (mode: InterfaceModeId) => void;
 }
 
 const DEMO_CATALOG: CatalogItem[] = [
@@ -131,7 +136,13 @@ const CARD_GRADIENTS = [
 
 const CINEMETA_BASE = 'https://v3-cinemeta.strem.io';
 
-export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
+export default function AuraWebPage({
+  user,
+  onNavigate,
+  interfaceMode = 'default',
+  onSelectInterfaceMode,
+}: AuraWebPageProps) {
+  const [showInterfaceModal, setShowInterfaceModal] = useState(false);
   const [query, setQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState('All');
   const [addonItems, setAddonItems] = useState<CatalogItem[]>([]);
@@ -664,14 +675,27 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
                   : addonStatus || 'Connected to your AuraMovies account.'}
             </span>
           </div>
-          <button
-            type="button"
-            className="am-btn am-btn-dark-ghost"
-            style={{ minHeight: '2.25rem', paddingInline: '0.95rem', fontSize: '0.8rem' }}
-            onClick={() => onNavigate(user ? '/account' : '/account/login')}
-          >
-            {user ? 'Manage Addons' : 'Log in'}
-          </button>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+            {onSelectInterfaceMode && (
+              <button
+                type="button"
+                className="am-btn am-btn-dark-ghost"
+                style={{ minHeight: '2.25rem', paddingInline: '0.95rem', fontSize: '0.8rem' }}
+                onClick={() => setShowInterfaceModal(true)}
+              >
+                <Sparkles size={14} />
+                Interface: Default
+              </button>
+            )}
+            <button
+              type="button"
+              className="am-btn am-btn-dark-ghost"
+              style={{ minHeight: '2.25rem', paddingInline: '0.95rem', fontSize: '0.8rem' }}
+              onClick={() => onNavigate(user ? '/account' : '/account/login')}
+            >
+              {user ? 'Manage Addons' : 'Log in'}
+            </button>
+          </div>
         </div>
 
         <div className="am-web-toolbar">
@@ -1082,6 +1106,44 @@ export default function AuraWebPage({ user, onNavigate }: AuraWebPageProps) {
                 Close
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {showInterfaceModal && onSelectInterfaceMode && (
+        <div
+          className="am-modal-backdrop"
+          style={{ zIndex: 85 }}
+          onClick={() => setShowInterfaceModal(false)}
+        >
+          <div
+            className="ag-surface-modal"
+            style={{ width: 'min(680px, 94vw)', borderRadius: 24, padding: '1.5rem', color: '#f5f7fc' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.9rem' }}>
+              <div>
+                <div style={{ fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.06em', color: '#8aa8ff' }}>
+                  SETTINGS · APPEARANCE
+                </div>
+                <h3 style={{ margin: '0.2rem 0 0' }}>Choose Interface</h3>
+              </div>
+              <button
+                type="button"
+                className="am-modal-close"
+                onClick={() => setShowInterfaceModal(false)}
+                aria-label="Close"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <InterfaceSelectorCards
+              selectedMode={interfaceMode}
+              onSelectMode={(mode) => {
+                onSelectInterfaceMode(mode);
+                setShowInterfaceModal(false);
+              }}
+            />
           </div>
         </div>
       )}

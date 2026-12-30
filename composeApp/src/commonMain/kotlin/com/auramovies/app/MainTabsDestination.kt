@@ -33,6 +33,8 @@ import com.auramovies.app.core.ui.PlatformBackHandler
 import com.auramovies.app.core.ui.rememberAuramoviesNavBarScrollState
 import com.auramovies.app.features.profiles.AuramoviesProfile
 import com.auramovies.app.features.profiles.ProfileSwitcherTab
+import com.auramovies.app.aether_glass.screens.AetherGlassShell
+import com.auramovies.app.features.settings.AppInterfaceMode
 import com.auramovies.app.features.settings.NavBarStyle
 import com.auramovies.app.features.settings.ThemeSettingsRepository
 import dev.chrisbanes.haze.hazeSource
@@ -66,9 +68,27 @@ internal fun MainTabsDestination(
 ) {
     PlatformBackHandler(enabled = rootRouteActive, onBack = onBack)
 
+    val interfaceMode by remember {
+        ThemeSettingsRepository.ensureLoaded()
+        ThemeSettingsRepository.interfaceMode
+    }.collectAsStateWithLifecycle()
+
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isTabletLayout = useTabletFloatingTabBar || maxWidth >= 768.dp
         val tabActions = remember(actions, isTabletLayout) { actions(isTabletLayout) }
+
+        if (interfaceMode == AppInterfaceMode.AETHER_GLASS) {
+            AetherGlassShell(
+                selectedTab = selectedTab,
+                rootRouteActive = rootRouteActive,
+                useTabletFloatingTabBar = useTabletFloatingTabBar,
+                actions = tabActions,
+                onBack = onBack,
+                onTabSelected = onTabSelected,
+                onInitialHomeContentRendered = tabActions.onInitialHomeContentRendered,
+            )
+            return@BoxWithConstraints
+        }
         val useNativeBottomTabs = if (useNativeNavigation) {
             useNativeTabBar && liquidGlassNativeTabBarSupported
         } else {

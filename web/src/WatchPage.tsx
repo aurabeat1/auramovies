@@ -14,12 +14,15 @@ import {
   X,
 } from 'lucide-react';
 import { supabase } from './supabase';
+import type { InterfaceModeId } from './aether_glass/interfaceMode';
+import './aether_glass/aetherGlass.css';
 
 interface WatchPageProps {
   user: User | null;
   mediaType: 'movie' | 'series';
   mediaId: string;
   onNavigate: (path: string) => void;
+  interfaceMode?: InterfaceModeId;
 }
 
 interface MetaDetails {
@@ -89,7 +92,13 @@ function isBrowserReady(text: string, url: string): boolean {
   return false;
 }
 
-export default function WatchPage({ user, mediaType, mediaId, onNavigate }: WatchPageProps) {
+export default function WatchPage({
+  user,
+  mediaType,
+  mediaId,
+  onNavigate,
+  interfaceMode = 'default',
+}: WatchPageProps) {
   const [meta, setMeta] = useState<MetaDetails | null>(null);
   const [loadingMeta, setLoadingMeta] = useState(true);
   const [episodes, setEpisodes] = useState<EpisodeItem[]>([]);
@@ -464,7 +473,7 @@ export default function WatchPage({ user, mediaType, mediaId, onNavigate }: Watc
   };
 
   return (
-    <main className="am-web-page">
+    <main className={`am-web-page${interfaceMode === 'aether_glass' ? ' ag-watch-root' : ''}`}>
       {/* Backdrop Hero */}
       <section
         className="am-web-hero"

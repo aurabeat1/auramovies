@@ -48,6 +48,9 @@ object ThemeSettingsRepository {
     private val _glassSettings = MutableStateFlow(GlassSettings.Default)
     val glassSettings: StateFlow<GlassSettings> = _glassSettings.asStateFlow()
 
+    private val _interfaceMode = MutableStateFlow(AppInterfaceMode.DefaultOnFreshInstall)
+    val interfaceMode: StateFlow<AppInterfaceMode> = _interfaceMode.asStateFlow()
+
     private var hasLoaded = false
     private var observesMembership = false
 
@@ -91,6 +94,7 @@ object ThemeSettingsRepository {
         _liquidGlassNativeTabBarEnabled.value = liquidGlassEnabled
         NativeTabBridge.publishLiquidGlassEnabled(liquidGlassEnabled)
         _glassSettings.value = ThemeSettingsStorage.loadGlassSettings()
+        _interfaceMode.value = AppInterfaceMode.fromStoredId(ThemeSettingsStorage.loadInterfaceMode())
         val appLanguage = AppLanguage.fromCode(ThemeSettingsStorage.loadSelectedAppLanguage())
         ThemeSettingsStorage.applySelectedAppLanguage(appLanguage.code)
         _selectedAppLanguage.value = appLanguage
@@ -147,6 +151,13 @@ object ThemeSettingsRepository {
         if (_navBarStyle.value == style) return
         _navBarStyle.value = style
         ThemeSettingsStorage.saveNavBarStyle(style.key)
+    }
+
+    fun setInterfaceMode(mode: AppInterfaceMode) {
+        ensureLoaded()
+        if (_interfaceMode.value == mode) return
+        _interfaceMode.value = mode
+        ThemeSettingsStorage.saveInterfaceMode(mode.id)
     }
 
     fun setNavBarGlowEnabled(enabled: Boolean) {

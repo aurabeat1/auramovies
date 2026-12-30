@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.auramovies.tv.core.profile.ProfileManager
 import com.auramovies.tv.domain.model.AppFont
+import com.auramovies.tv.domain.model.AppInterfaceMode
 import com.auramovies.tv.domain.model.AppTheme
 import com.auramovies.tv.domain.model.CustomThemeColors
 import com.auramovies.tv.domain.model.SettingsUiStyle
@@ -34,6 +35,7 @@ class ThemeDataStore @Inject constructor(
     private val amoledModeKey = booleanPreferencesKey("amoled_mode")
     private val amoledSurfacesModeKey = booleanPreferencesKey("amoled_surfaces_mode")
     private val settingsUiStyleKey = stringPreferencesKey("settings_ui_style")
+    private val interfaceModeKey = stringPreferencesKey("app_interface_mode")
 
     val themeSelection: Flow<ThemeSelection> = profileManager.activeProfileId.flatMapLatest { pid ->
         factory.get(pid, FEATURE).data.map { prefs ->
@@ -78,6 +80,10 @@ class ThemeDataStore @Inject constructor(
         }
     }
 
+    val interfaceMode: Flow<AppInterfaceMode> = factory.get(1, FEATURE).data.map { prefs ->
+        AppInterfaceMode.fromStoredId(prefs[interfaceModeKey])
+    }
+
     suspend fun setTheme(theme: AppTheme) {
         store().edit { prefs ->
             prefs[themeKey] = theme.name
@@ -115,6 +121,12 @@ class ThemeDataStore @Inject constructor(
     suspend fun setSettingsUiStyle(style: SettingsUiStyle) {
         store().edit { prefs ->
             prefs[settingsUiStyleKey] = style.name
+        }
+    }
+
+    suspend fun setInterfaceMode(mode: AppInterfaceMode) {
+        factory.get(1, FEATURE).edit { prefs ->
+            prefs[interfaceModeKey] = mode.id
         }
     }
 

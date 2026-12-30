@@ -1,0 +1,36 @@
+/* Aether Glass OS optional overlay for LG webOS & Tizen TV.
+ * Only activates when body.ui-aether-glass is set, keeping the original
+ * Default TV interface 100% preserved and untouched.
+ */
+
+body.ui-aether-glass {
+  background:
+    radial-gradient(ellipse 65% 45% at 10% 8%, rgba(59, 102, 245, 0.16), transparent 65%),
+    radial-gradient(ellipse 55% 45% at 90% 20%, rgba(120, 73, 247, 0.14), transparent 65%),
+    #05070b;
+  color: #f5f7fc;
+}
+
+body.ui-aether-glass .sidebar,
+body.ui-aether-glass .modern-sidebar {
+  background: rgba(11, 14, 23, 0.84);
+  border-right: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+body.ui-aether-glass .focusable:focus,
+body.ui-aether-glass .focusable.focused {
+  outline: 2px solid rgba(138, 168, 255, 0.9);
+  outline-offset: 2px;
+}
+
+body.ui-aether-glass .search-result-card,
+body.ui-aether-glass .poster-card {
+  border-radius: 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.ui-aether-glass * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

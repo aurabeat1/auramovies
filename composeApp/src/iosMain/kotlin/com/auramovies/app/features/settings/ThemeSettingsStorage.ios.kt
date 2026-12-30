@@ -20,6 +20,7 @@ actual object ThemeSettingsStorage {
     private const val navBarStyleKey = "nav_bar_style"
     private const val navBarGlowEnabledKey = "nav_bar_glow_enabled"
     private const val glassSettingsKey = "glass_settings"
+    private const val interfaceModeKey = "app_interface_mode"
     private val profileScopedSyncKeys = listOf(
         selectedThemeKey,
         customThemeColorsKey,
@@ -137,6 +138,13 @@ actual object ThemeSettingsStorage {
         )
     }
 
+    actual fun loadInterfaceMode(): String? =
+        NSUserDefaults.standardUserDefaults.stringForKey(interfaceModeKey)
+
+    actual fun saveInterfaceMode(modeId: String) {
+        NSUserDefaults.standardUserDefaults.setObject(modeId, forKey = interfaceModeKey)
+    }
+
     actual fun exportToSyncPayload(): JsonObject = buildJsonObject {
         loadSelectedTheme()?.let { put(selectedThemeKey, encodeSyncString(it)) }
         loadCustomThemeColors()?.let { put(customThemeColorsKey, encodeSyncString(it)) }
@@ -147,6 +155,7 @@ actual object ThemeSettingsStorage {
         loadGlassSettings().let {
             put(glassSettingsKey, encodeSyncString(GlassSettings.encode(it.style, it.blurPercent, it.transparencyPercent)))
         }
+        loadInterfaceMode()?.let { put(interfaceModeKey, encodeSyncString(it)) }
     }
 
     actual fun replaceFromSyncPayload(payload: JsonObject) {
@@ -161,6 +170,7 @@ actual object ThemeSettingsStorage {
         payload.decodeSyncBoolean(liquidGlassNativeTabBarEnabledKey)?.let(::saveLiquidGlassNativeTabBarEnabled)
         payload.decodeSyncString(navBarStyleKey)?.let(::saveNavBarStyle)
         payload.decodeSyncString(glassSettingsKey)?.let { saveGlassSettings(GlassSettings.decode(it)) }
+        payload.decodeSyncString(interfaceModeKey)?.let(::saveInterfaceMode)
         applySelectedAppLanguage(loadSelectedAppLanguage() ?: AppLanguage.DEVICE.code)
     }
 }

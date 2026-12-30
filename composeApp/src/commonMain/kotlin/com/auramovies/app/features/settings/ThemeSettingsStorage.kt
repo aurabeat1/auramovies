@@ -22,6 +22,8 @@ internal expect object ThemeSettingsStorage {
     fun saveNavBarGlowEnabled(enabled: Boolean)
     fun loadGlassSettings(): GlassSettings
     fun saveGlassSettings(settings: GlassSettings)
+    fun loadInterfaceMode(): String?
+    fun saveInterfaceMode(modeId: String)
     fun exportToSyncPayload(): JsonObject
     fun replaceFromSyncPayload(payload: JsonObject)
 }
