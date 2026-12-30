@@ -103,7 +103,7 @@ fun AetherGlassHomeScreen(
             homeState.sections
         } else {
             homeState.sections.filter { section ->
-                section.target.type.equals(filterType, ignoreCase = true) ||
+                section.target.contentType.equals(filterType, ignoreCase = true) ||
                     section.items.any { it.type.equals(filterType, ignoreCase = true) }
             }
         }

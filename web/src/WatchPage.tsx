@@ -494,11 +494,15 @@ export default function WatchPage({
             <ArrowLeft size={14} /> Back to AuraWeb
           </button>
 
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '2rem', alignItems: 'flex-end' }}>
+          <div
+            className={interfaceMode === 'aether_glass' ? 'ag-detail-shell' : undefined}
+            style={{ display: 'flex', flexWrap: 'wrap', gap: '2rem', alignItems: 'flex-end' }}
+          >
             {meta?.poster && (
               <img
                 src={meta.poster}
                 alt={meta.name}
+                className={interfaceMode === 'aether_glass' ? 'ag-detail-poster' : undefined}
                 style={{ width: '11rem', borderRadius: '1rem', border: '1px solid rgba(255,255,255,0.18)', boxShadow: '0 24px 48px rgba(0,0,0,0.65)' }}
               />
             )}
@@ -644,6 +648,7 @@ export default function WatchPage({
                   <button
                     key={ep.id}
                     type="button"
+                    className={interfaceMode === 'aether_glass' ? `ag-detail-episode${active ? ' active' : ''}` : undefined}
                     onClick={() => {
                       setSelectedEpId(ep.id);
                       setActiveStream(null);
@@ -715,6 +720,7 @@ export default function WatchPage({
             {filteredStreams.map((s, idx) => (
               <div
                 key={`${s.url}-${idx}`}
+                className={interfaceMode === 'aether_glass' ? `ag-detail-stream${activeStream?.url === s.url ? ' active' : ''}` : undefined}
                 style={{
                   display: 'flex',
                   flexWrap: 'wrap',
