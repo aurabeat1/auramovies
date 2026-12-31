@@ -9,9 +9,11 @@ export function renderPlaybackGroups(model) {
     STREAM_AUTOPLAY_TIMEOUT_OPTIONS,
     labelForOptionId,
     formatReuseCacheDuration,
+    SmartStreamSpeedDiagnoser,
     t,
     arePluginsSupported
   } = internals;
+  const speedDiagnoser = SmartStreamSpeedDiagnoser || null;
   const player = model.player;
   const mode = String(player.streamAutoPlayMode || "MANUAL");
   const source =
@@ -24,6 +26,24 @@ export function renderPlaybackGroups(model) {
   return {
     stream: `
           <div class="settings-stack">
+            ${
+              speedDiagnoser
+                ? this.renderActionRow({
+                    focusKey: "playback:smartSpeedDiagnostic",
+                    title: t("autoplay_smart_speed_title", {}, "Smart Speed Diagnostic"),
+                    subtitle: t(
+                      "autoplay_smart_speed_sub",
+                      {},
+                      "Measure network speed and recommend the best stream quality."
+                    ),
+                    value: speedDiagnoser.isDiagnosing()
+                      ? t("autoplay_smart_speed_testing", {}, "Testing...")
+                      : speedDiagnoser.formatSpeedResultSummary(
+                          speedDiagnoser.getLastSpeedResult()
+                        )
+                  })
+                : ""
+            }
             ${this.renderActionRow({
               focusKey: "playback:autoStreamMode",
               title: t("autoplay_stream_selection"),

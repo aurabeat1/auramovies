@@ -183,6 +183,10 @@ export {
 } from "./settingsScreenHelpers-01-settings-ui-state-key.js";
 
 export {
+  SmartStreamSpeedDiagnoser
+} from "../../../core/streams/smartStreamSpeedDiagnoser.js";
+
+export {
   AVAILABLE_LANGUAGES,
   PREFERRED_SUBTITLE_LANGUAGE_OPTIONS,
   PREFERRED_PLAYBACK_LANGUAGE_OPTIONS,

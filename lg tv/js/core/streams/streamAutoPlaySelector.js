@@ -1,6 +1,7 @@
 import { filenameMatches } from "./filenameEpisodeMatcher.js";
 import { indexOfPluginBingeMatch } from "./pluginBingeGroup.js";
 import { canResolveMediaServerStream } from "../../data/mediaserver/mediaServerRepository.js";
+import { SmartStreamSpeedDiagnoser, rankCandidates } from "./smartStreamSpeedDiagnoser.js";
 // Auto stream selection, ported from the Android TV app's StreamAutoPlaySelector
 // and StreamAutoPlayPolicy so the two clients behave the same. Given the list of
 // streams shown in the picker and the user's auto-play settings, it returns the
@@ -312,7 +313,21 @@ export function selectAutoPlayStream(streams, options = {}) {
   }
 
   if (mode === STREAM_AUTO_PLAY_MODE.FIRST_STREAM) {
-    return candidates.find((stream) => isPlayableStream(stream)) || null;
+    const playable = candidates.filter((stream) => isPlayableStream(stream));
+    if (!playable.length) {
+      return null;
+    }
+    if (options.useSmartSpeedRanking) {
+      const target =
+        options.targetQuality || SmartStreamSpeedDiagnoser.getLastSpeedResult()?.recommendedQuality;
+      return rankCandidates(
+        playable,
+        target,
+        options.probesByUrl,
+        options.preferredAudioLanguage || "hi"
+      )[0];
+    }
+    return playable[0];
   }
 
   // REGEX_MATCH

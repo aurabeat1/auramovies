@@ -39,6 +39,7 @@ export function registerPlaybackActionsPart01(model) {
     STREAM_AUTOPLAY_TIMEOUT_OPTIONS,
     STREAM_REUSE_CACHE_HOURS_OPTIONS,
     formatReuseCacheDuration,
+    SmartStreamSpeedDiagnoser,
     t,
     arePluginsSupported
   } = internals;
@@ -195,6 +196,14 @@ export function registerPlaybackActionsPart01(model) {
         PlayerSettingsStore.set({ stillWatchingEpisodeThreshold: Number(option.id) });
       }
     });
+  });
+  this.actionMap.set("playback:smartSpeedDiagnostic", async () => {
+    if (SmartStreamSpeedDiagnoser.isDiagnosing()) {
+      return;
+    }
+    this.render();
+    await SmartStreamSpeedDiagnoser.diagnoseNetworkSpeed({ forceRefresh: true });
+    this.render();
   });
   this.actionMap.set("playback:autoStreamMode", () => {
     this.openOptionDialog({
