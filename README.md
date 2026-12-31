@@ -2,280 +2,263 @@
 
 <br/>
 
-<img src="auramovies-logo.png" alt="Aura Movies app icon" width="180" />
+<img src="auramovies-logo.png" alt="AuraMovies Logo" width="170" />
 
-# AuraMovies (Aura Movies)
+# AuraMovies
 
-### Official AuraMovies GitHub Repository — Open Source Movie and TV Discovery App
+### Premium Multi-Platform Movie & TV Discovery Experience
 
-*The **AuraMovies Open Source Project** unites cross-platform movie and TV discovery, TMDB metadata, addons, and 4K HDR playback across **AuraMovies Android and iOS**, Android TV / Fire TV, Desktop, LG webOS, and Web.*
+*Open-source movie and TV discovery, Stremio-compatible addon hub, and 4K HDR media player for **Android**, **Android TV / Fire TV**, **iOS**, **Windows**, **LG webOS**, and **Web**.*
 
-**Official Website:** https://auramovies-umber.vercel.app/ · **GitHub:** https://github.com/aurabeat1/auramovies
-
-<br/>
-
-[![Latest release](https://img.shields.io/github/v/release/aurabeat1/auramovies?style=for-the-badge&labelColor=0d1117)](https://github.com/aurabeat1/auramovies/releases)
-[![Stars](https://img.shields.io/github/stars/aurabeat1/auramovies?style=for-the-badge&labelColor=0d1117)](https://github.com/aurabeat1/auramovies/stargazers)
-[![Forks](https://img.shields.io/github/forks/aurabeat1/auramovies?style=for-the-badge&labelColor=0d1117)](https://github.com/aurabeat1/auramovies/network/members)
-[![Issues](https://img.shields.io/github/issues/aurabeat1/auramovies?style=for-the-badge&labelColor=0d1117)](https://github.com/aurabeat1/auramovies/issues)
-[![CI](https://img.shields.io/github/actions/workflow/status/aurabeat1/auramovies/build-all-platforms.yml?style=for-the-badge&labelColor=0d1117&label=CI)](https://github.com/aurabeat1/auramovies/actions/workflows/build-all-platforms.yml)
-[![License](https://img.shields.io/github/license/aurabeat1/auramovies?style=for-the-badge&labelColor=0d1117)](https://github.com/aurabeat1/auramovies/blob/main/LICENSE)
+**Web App:** https://auramovies-umber.vercel.app/ · **TV Pairing:** https://auramovies-umber.vercel.app/tv-login · **Repository:** https://github.com/aurabeat1/auramovies
 
 <br/>
 
-[**Download**](#download) · [**Features**](#features) · [**Endpoints**](#endpoints) · [**Architecture**](#architecture) · [**Building**](#building) · [**Fork & Credits**](#fork--upstream-credits) · [**Disclaimer**](#disclaimer)
+[![Latest Release](https://img.shields.io/github/v/release/aurabeat1/auramovies?style=for-the-badge&labelColor=0d1117&color=24e0e8&label=Release)](https://github.com/aurabeat1/auramovies/releases/latest)
+[![Multi-Platform Release](https://img.shields.io/github/actions/workflow/status/aurabeat1/auramovies/release-multi-platform.yml?style=for-the-badge&labelColor=0d1117&label=Release%20CI)](https://github.com/aurabeat1/auramovies/actions/workflows/release-multi-platform.yml)
+[![Build All Platforms](https://img.shields.io/github/actions/workflow/status/aurabeat1/auramovies/build-all-platforms.yml?style=for-the-badge&labelColor=0d1117&label=CI)](https://github.com/aurabeat1/auramovies/actions/workflows/build-all-platforms.yml)
+[![License](https://img.shields.io/github/license/aurabeat1/auramovies?style=for-the-badge&labelColor=0d1117&color=8b5cf6)](LICENSE)
+
+<br/>
+
+![Android](https://img.shields.io/badge/Android-APK-3DDC84?style=flat-square&logo=android&logoColor=white)
+![Android TV](https://img.shields.io/badge/Android%20TV%20%2F%20Fire%20TV-R8%20APK-3DDC84?style=flat-square&logo=android&logoColor=white)
+![iOS](https://img.shields.io/badge/iOS-Unsigned%20IPA-000000?style=flat-square&logo=apple&logoColor=white)
+![Windows](https://img.shields.io/badge/Windows-MSI-0078D6?style=flat-square&logo=windows&logoColor=white)
+![LG webOS](https://img.shields.io/badge/LG%20webOS-IPK-A50034?style=flat-square&logo=lg&logoColor=white)
+![Web](https://img.shields.io/badge/Web-React%20%2B%20Vite-61DAFB?style=flat-square&logo=react&logoColor=0d1117)
+
+<br/>
+
+[**Download**](#platform-support) · [**Features**](#features) · [**Install Guides**](#installation-guide) · [**Tech Stack**](#technology-stack) · [**Building**](#build-instructions) · [**Known Issues**](#known-issues) · [**Contributing**](#contributing)
 
 </div>
 
 <br/>
 
 > [!IMPORTANT]
-> **Aura Movies** is an independent open-source fork based on the [**NuvioMedia**](https://github.com/NuvioMedia) projects (`NuvioMobile`, `NuvioTV`, `NuvioDesktop`, and `NuvioTVSmart`). Aura Movies is **not** affiliated with, endorsed by, or connected to NuvioMedia or any streaming service, and does **not** host, provide, or distribute media content.
+> **AuraMovies** is an independent open-source fork based on the [**NuvioMedia**](https://github.com/NuvioMedia) ecosystem. It does **not** host, store, provide, or distribute any media content. Users connect their own addons, media servers, and authorized sources.
 
 ---
 
+## About AuraMovies
+
+**AuraMovies** brings movie and TV discovery, TMDB metadata, customizable catalogs, multi-profile cloud sync, and high-performance native playback together in one cohesive cross-platform app. Built for both touchscreens and living-room TV remotes, it delivers a crisp dark cinematic UI, optional frosted-glass **Aether Glass / GlassOS** styling, and reliable playback tuning across phones, tablets, desktops, smart TVs, and web browsers.
+
+---
+
+## Preview
+
 <div align="center">
-
-<img src="auramovies-banner.png" alt="Aura Movies banner" width="100%" />
-
-<h1><a id="features"></a>Features</h1>
-
-<table>
-  <tr>
-    <td width="50%" valign="top">
-
-#### Playback & Video Engines
-- **Dual native playback** — **ExoPlayer (Media3)** on Android/TV and **libmpv / MPVKit** on Android, iOS, and Desktop.
-- **4K HDR, HDR10+ & Dolby Vision** — hardware decoding via VideoToolbox, D3D11VA, NVDEC/VAAPI, and MediaCodec, with DV7→HEVC mapping option.
-- **Fast-start caching & recovery** — low-latency startup, seekable RAM cache, `framedrop=vo`, auto-threaded decoding, and HTTP 408/429/5xx auto-reconnect.
-- **Tunable buffer engine** — custom min/max buffer, initial playback wait, rebuffer threshold, and back-buffer limits.
-- **VOD cache & offline downloads** — save media for offline viewing with Live Activity / Downloads Widget support on iOS.
-- **Picture-in-Picture & background audio** — system Now Playing, lock-screen controls, and foreground media sessions.
-- **Frame-rate matching & aspect ratio** — smooth cinema cadence and flexible zoom/crop modes.
-- **External player launch** — hand off streams to third-party players anytime.
-
-#### Audio & Subtitles
-- **Styled ASS / SSA subtitles** — atlas-based **libass** rendering, custom fonts, size/offset/bold styling, HDR text color, and RTL shaping.
-- **External & sidecar subtitles** — OpenSubtitles hash matching, cached subtitle loading, and web `.srt`/`.vtt` upload.
-- **Audio controls** — volume amplification boost, night mode, skip silence, stereo/surround downmix, LFE level, and tunneled playback.
-- **Per-device audio delay** — remembers sync offsets separately per speaker or Bluetooth device.
-- **Audio auto-sync** — powered by **Sherpa-onnx** for automatic subtitle & audio alignment.
-- **Spatial Audio Engine setting** — unified **Standard**, **OpenJOC (Atmos Spatial)**, and **AetherEngine (Apple)** option across all platforms.
-- **Preferred & secondary languages** — smart audio and subtitle track selection (including forced subtitles).
-
-#### Sources, Addons & Streaming
-- **Stremio-compatible addons** — stream, catalog, metadata, and subtitle addons with custom ordering and enable/disable toggles.
-- **Unified plugin system** — extensible scraper repositories and grouped stream presentation.
-- **Direct Debrid integration** — instant debrid resolution, link caching, and stream badge formatting.
-- **Built-in P2P & Usenet engines** — cross-platform torrent (`nuvio-engine`) and Usenet (`nuvio-usenet-engine`) streaming with live stats.
-- **Media servers** — **Plex** and **Silo** artwork, streaming, and user-state integration.
-- **Smart auto-play & fallback** — binge-group matching, filename/infoHash matching, regex presets, parallel server probing with hang protection, and automatic source fallback.
-- **Stream badges & filtering** — filter by addon, quality (`4K`, `1080p`, `720p`, `480p`), HDR/DV, codec, and audio format.
-
-    </td>
-    <td width="50%" valign="top">
-
-#### Discovery, Library & Experience
-- **Rich Home & Hero carousel** — dynamic artwork backdrops, ratings badges, inline logos, and trailer previews.
-- **Custom Collections & Catalogs** — reorder catalogs, browse folders, discover filters, and "See All" virtualized grids.
-- **Release Calendar** — track upcoming episodes and movie releases.
-- **Global Search & Cast Details** — search across addons/TMDB, explore actor filmographies, and "More Like This" recommendations.
-- **Episode Shuffle** — instant random episode picker for series.
-- **Continue Watching & Next Episode** — smart resume prompts, up-next overlay, skip intro/recap, and post-play recommendations.
-- **Custom Posters & Artwork** — user-configured custom poster overrides with automatic fallback.
-- **Modern frosted-glass UI** — tuned Haze blur, AMOLED mode, and 7 themes (`Original`, `Gold`, `Jade`, `Rose Gold`, `Arctic Blue`, `Graphite`, `AMOLED`).
-- **Full-width TV & Controller UI** — D-pad / remote navigation on Android TV, Fire TV, LG webOS, and gamepad support on Desktop.
-- **Notifications** — new episode and release reminders.
-
-#### Accounts, Sync & Social
-- **Watch Party** — synchronized group watching with in-player party panel and chat.
-- **Multi-profile support** — switchable profiles with custom avatars, colors, and PIN protection.
-- **Cloud sync & Auth** — Supabase-backed account sync across settings, addons, library, and watch progress.
-- **Trakt, SIMKL & MDBList** — two-way scrobbling, watched history, library sync, ratings, and comments.
-- **TMDB enrichment** — localized metadata, credits, logos, stills, and trailers.
-- **QR & code device pairing** — fast sign-in for Android TV, Fire TV, and LG webOS via web companion pages.
-- **Discord Rich Presence** — live watching status on Desktop.
-- **Membership & in-app updater** — supporter badges/wordmarks and built-in release update checker (Android/TV/webOS).
-
-#### Aura Movies Performance & Platform Polish
-- **Low-RAM Fire TV Stick tuned** — `Semaphore(4)` addon manifest throttling and RAM-aware image concurrency/decoding (measured **-79% Java heap**, **8.8× faster** median frame time on a 922 MB Fire TV Stick).
-- **High-speed poster loading** — `CacheStrategy.DEFAULT` disk caching, raised OkHttp concurrency (`48`/`24`), fast-fail timeouts, `Precision.INEXACT`, and `w342` TMDB poster sizing on webOS.
-- **60fps blur optimization** — lowered full-screen Haze and CSS `backdrop-filter` overhead across Android, iOS, Desktop, TV, and LG webOS.
-- **Full-width transparent branding** — crisp neon TV+play wordmark and theme-matched splash animations.
-- **Web companion player** — React + Vite browser player powered by **HLS.js** with auto-recovery and `.srt`/`.vtt` subtitle upload.
-
-    </td>
-  </tr>
-</table>
-
+  <img src="auramovies-banner.png" alt="AuraMovies Banner" width="100%" />
 </div>
 
 ---
 
-<div align="center">
+## <a id="features"></a>Features
 
-<h1><a id="download"></a>Download</h1>
+### Cinematic UI & Themes
+- **Dual Interface Modes** — switch between the **Original AuraMovies** interface and the **Aether Glass / GlassOS** styled interface (`web`, `lg tv`, mobile/TV overlays).
+- **Multiple Visual Themes** — `Original`, `Gold`, `Jade`, `Rose Gold`, `Arctic Blue`, `Graphite`, and `AMOLED` mode.
+- **Responsive Multi-Device Layouts** — touch-first layouts on Android/iOS, desktop mouse/keyboard/gamepad UI on Windows, D-pad/Magic Remote navigation on Android TV / Fire TV / LG webOS.
+- **Branded Animated Splash** — crisp transparent neon TV+play wordmark, seamless `#0d0d0d` launch artwork, and 72-frame animated WebP launch intro on webOS (respects `prefers-reduced-motion`).
 
-Download prebuilt packages from [**Releases**](https://github.com/aurabeat1/auramovies/releases) or [**GitHub Actions Artifacts**](https://github.com/aurabeat1/auramovies/actions/workflows/build-all-platforms.yml):
+### Discovery, Details & Library
+- **Recommendation-First Home** — dynamic hero carousel with backdrops, clearlogos, ratings badges, `Latest Releases`, `Upcoming (Theatrical / TBA)`, and personalized recommendation rows.
+- **Movie & TV Details** — rich backdrop, synopsis, director/writer, runtime, genres, IMDb ratings, seasons & episodes, cast filmographies, and trailers.
+- **Global Search & Discover** — fast search across installed addons/TMDB plus Discover filters by Type (`Movie` / `Series`), Catalog, and Genre.
+- **Custom Collections & Catalog Ordering** — organize folders, reorder home catalogs, and browse virtualized "See All" grids.
+- **Continue Watching & Watchlist** — smart resume, next-up episodes, library lists, release **Calendar**, random episode shuffle, and post-play recommendations. (Default Continue Watching click opens the full **Details** screen on LG webOS.)
 
-<table>
-  <tr>
-    <th align="left">Platform</th>
-    <th align="left">Artifact</th>
-    <th align="left">Playback Engine</th>
-    <th align="left">Status</th>
-  </tr>
-  <tr>
-    <td><strong>Android Mobile</strong></td>
-    <td><code>.apk</code> (Full)</td>
-    <td>ExoPlayer (Media3) &amp; libmpv</td>
-    <td>Active</td>
-  </tr>
-  <tr>
-    <td><strong>Android TV / Fire TV</strong></td>
-    <td><code>.apk</code> (<code>armeabi-v7a</code>, <code>arm64-v8a</code>)</td>
-    <td>ExoPlayer (Media3) &amp; libmpv</td>
-    <td>Active (R8 Release)</td>
-  </tr>
-  <tr>
-    <td><strong>iOS</strong></td>
-    <td>Unsigned <code>.ipa</code></td>
-    <td>MPVKit (MoltenVK + VideoToolbox)</td>
-    <td>Active</td>
-  </tr>
-  <tr>
-    <td><strong>Windows</strong></td>
-    <td><code>.msi</code></td>
-    <td>libmpv (D3D11VA) + WebView2</td>
-    <td>Active</td>
-  </tr>
-  <tr>
-    <td><strong>macOS</strong></td>
-    <td><code>.dmg</code> (arm64)</td>
-    <td>libmpv (VideoToolbox) + WKWebView</td>
-    <td>Active</td>
-  </tr>
-  <tr>
-    <td><strong>Linux</strong></td>
-    <td><code>.deb</code></td>
-    <td>libmpv (EGL / Vulkan) + WebKitGTK</td>
-    <td>Active</td>
-  </tr>
-  <tr>
-    <td><strong>LG webOS TV</strong></td>
-    <td><code>.ipk</code></td>
-    <td>AVPlay &amp; HLS.js</td>
-    <td>Active</td>
-  </tr>
-  <tr>
-    <td><strong>Web</strong></td>
-    <td>Vite / React SPA</td>
-    <td>HTML5 Video &amp; HLS.js</td>
-    <td>Active</td>
-  </tr>
-</table>
+### Playback, Audio & Subtitles
+- **Native Video Engines** — **ExoPlayer (Media3)** on Android/TV, **libmpv / MPVKit** on Android, iOS, and Desktop, and **HTML5 / HLS.js / dash.js** on LG webOS and Web.
+- **4K HDR & Hardware Decoding** — HDR10+, Dolby Vision (with DV7→HEVC option), VideoToolbox, D3D11VA, MediaCodec, fast-start buffering, and HTTP reconnect recovery.
+- **Subtitles & Audio Sync** — styled ASS/SSA (**libass**), OpenSubtitles integration, external `.srt`/`.vtt` upload on Web, HDR subtitle styling, RTL shaping, volume amplification, per-device audio delay, and **Sherpa-onnx** auto-sync.
+- **Smart Speed Diagnostic & Fallback** — measures live bandwidth and latency, recommends optimal stream quality (`4K UHD` / `1080p` / `720p` / `480p`), ranks stream servers, includes a Cloudflare fallback in Advanced speed tests, and skips HEVC streams automatically in non-HEVC runtimes.
+- **Offline Downloads & PiP** — VOD caching/offline support on mobile (plus Live Activity / Downloads Widget on iOS) and Picture-in-Picture / Now Playing controls.
 
-<p><em>Android / Fire TV sideloading requires enabling "Install unknown apps" or installing via <code>adb install</code>.</em></p>
-
-</div>
+### Addons, Plugins & Sync
+- **Stremio-Compatible Addons** — manage catalog, meta, stream, and subtitle addons with custom ordering and toggles.
+- **Plugin & Source Management** — extensible plugin repositories, Debrid integration, **Plex** / **Silo** media servers, and built-in P2P/Usenet engines.
+- **Multi-Profile & Cloud Sync** — switchable profiles with PIN locks and Supabase cloud sync across settings, addons, library, and progress.
+- **Tracking & Social** — **Trakt**, **SIMKL**, and **MDBList** scrobbling/sync, **Watch Party**, Discord Rich Presence (Desktop), and fast QR/code TV pairing.
 
 ---
 
-## <a id="endpoints"></a>Endpoints & Companion Links
+## <a id="platform-support"></a>Platform Support
 
-| Service | Endpoint / URL | Purpose |
-|---|---|---|
-| **Web App & Player** | https://auramovies-umber.vercel.app/ | Official AuraWeb streaming & account portal |
-| **TV Login Pairing** | https://auramovies-umber.vercel.app/tv-login | Pair Android TV / Fire TV / LG webOS |
-| **Device Link** | https://auramovies-umber.vercel.app/link | Link mobile & desktop devices |
-| **Supporters** | https://auramovies-umber.vercel.app/#supporters | Support & project updates |
-| **GitHub Releases** | https://github.com/aurabeat1/auramovies/releases | Official release downloads |
-| **GitHub Actions CI** | https://github.com/aurabeat1/auramovies/actions/workflows/build-all-platforms.yml | All-platform build artifacts |
-| **Issue Tracker** | https://github.com/aurabeat1/auramovies/issues | Bug reports & feature requests |
+Download official artifacts from [**GitHub Releases**](https://github.com/aurabeat1/auramovies/releases/latest):
+
+| Platform | Status | Artifact | Engine | Notes |
+| --- | --- | --- | --- | --- |
+| **Android Mobile** | Available | `AuraMovies-Android.apk` | ExoPlayer (Media3) & libmpv | Full APK (CI-built) |
+| **Android TV / Fire TV** | Available | `AuraMovies-Android-TV-*.apk` | ExoPlayer (Media3) & libmpv | R8-optimized release APKs |
+| **iOS** | Available | `AuraMovies-iOS.ipa` | MPVKit (VideoToolbox) | Unsigned IPA (sideload required) |
+| **Windows Desktop** | Available | `AuraMovies-Windows.msi` | libmpv (D3D11VA) + WebView2 | x64 MSI installer |
+| **LG webOS TV** | Available | `AuraMovies-LG-webOS.ipk` | Native webOS `<video>` / HLS.js | Developer Mode sideload |
+| **Web** | Available | [auramovies-umber.vercel.app](https://auramovies-umber.vercel.app/) | HTML5 Video & HLS.js | Browser SPA & TV pairing |
+| **Linux** | Excluded | — | — | Intentionally skipped from releases |
+| **macOS** | Excluded | — | — | Intentionally skipped from releases |
 
 ---
 
-## <a id="architecture"></a>Project Structure
+## <a id="installation-guide"></a>Installation Guide
+
+### Android Mobile
+1. Download **`AuraMovies-Android.apk`** from the [latest Release](https://github.com/aurabeat1/auramovies/releases/latest).
+2. On your Android device, open the downloaded file and allow **Install unknown apps** for your browser or file manager if prompted.
+   *(Or install via ADB: `adb install -r AuraMovies-Android.apk`.)*
+3. Launch **AuraMovies**, sign in or choose a profile, and configure your addons in **Settings → Addons**.
+
+### Android TV / Fire TV
+1. Download the matching **`AuraMovies-Android-TV-*.apk`** (`arm64-v8a` for most modern TVs, `armeabi-v7a` for Fire TV Sticks / older devices, or `universal`).
+2. Transfer the APK via **Downloader**, **Send Files to TV**, or ADB:
+   ```bash
+   adb connect <TV_IP>:5555
+   adb install -r AuraMovies-Android-TV-armeabi-v7a.apk
+   ```
+3. Launch **AuraMovies**, then sign in quickly using the QR code or visit https://auramovies-umber.vercel.app/tv-login on your phone.
+
+### iOS (Unsigned IPA)
+1. Download **`AuraMovies-iOS.ipa`** from the [latest Release](https://github.com/aurabeat1/auramovies/releases/latest).
+2. Sideload the unsigned IPA using **AltStore**, **SideStore**, or **Sideloadly** with your Apple ID.
+3. On iOS, open **Settings → General → VPN & Device Management**, select your developer profile, and tap **Trust**.
+4. *(iOS 16+)* Enable **Developer Mode** under **Settings → Privacy & Security → Developer Mode** if prompted, then launch **AuraMovies**.
+
+### Windows Desktop
+1. Download **`AuraMovies-Windows.msi`** from the [latest Release](https://github.com/aurabeat1/auramovies/releases/latest).
+2. Double-click the `.msi` file and follow the installer wizard. *(If Windows SmartScreen warns about an unsigned open-source build, click **More info → Run anyway**.)*
+3. WebView2 is pre-installed on Windows 11 and most Windows 10 systems; install the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) only if prompted.
+4. Launch **AuraMovies** from the Start Menu and sign in.
+
+### LG webOS TV
+1. Download **`AuraMovies-LG-webOS.ipk`** from the [latest Release](https://github.com/aurabeat1/auramovies/releases/latest).
+2. On your LG TV, install **Developer Mode** from the LG Content Store, sign in with a free LG developer account, enable **Dev Mode Status**, and turn on **Key Server**.
+3. Install the `.ipk` from your computer using **webOS Dev Manager** or the official **webOS CLI**:
+   ```bash
+   ares-install --device <TV_DEVICE_NAME> AuraMovies-LG-webOS.ipk
+   ```
+4. Launch **Auramovies** from the TV home launcher and pair your account using the QR code or https://auramovies-umber.vercel.app/tv-login.
+
+### Web
+1. Open **https://auramovies-umber.vercel.app/** in any modern browser (Chrome, Edge, Safari, Firefox).
+2. Sign in to manage your account, pair TV devices (`/tv-login`, `/link`), or use the browser **HLS.js** player.
+
+---
+
+## <a id="technology-stack"></a>Technology Stack
+
+| Layer | Technologies |
+| --- | --- |
+| **Android / iOS Shared** | Kotlin Multiplatform, Compose Multiplatform, Ktor, Coil 3, Haze |
+| **Android / TV Playback** | AndroidX Media3 (ExoPlayer), libmpv, nuvio-libass, Sherpa-onnx |
+| **iOS Playback** | SwiftUI host, MPVKit (MoltenVK + VideoToolbox), Downloads Widget |
+| **Windows Desktop** | Compose Multiplatform Desktop (JVM), libmpv (D3D11VA), WebView2 |
+| **LG webOS TV** | Vanilla ES Modules, esbuild, Babel, PostCSS, HLS.js, dash.js, assjs, webOS Luna Service |
+| **Web Companion** | React 18, TypeScript, Vite 5, HLS.js, Supabase JS |
+| **Backend / Sync** | Supabase (Auth, Postgres, RPC, Cloud Sync), TMDB, Trakt, SIMKL, MDBList |
+| **CI/CD** | GitHub Actions (`release-multi-platform.yml`, `build-all-platforms.yml`) |
+
+---
+
+## <a id="project-structure"></a>Project Structure
 
 ```text
 auramovies/
-├── androidApp/        # Android mobile application entry point
-├── composeApp/        # Shared Kotlin Multiplatform UI & core (Android + iOS)
-├── iosApp/            # SwiftUI host, PiP, Now Playing & MPVKit bridge
-├── dasktop/           # Desktop Compose Multiplatform app (Windows, macOS, Linux)
-├── NuvioTV-dev/       # Android TV & Fire TV application (R8-optimized)
-├── lg tv/             # LG webOS TV app & local playback buffer service
-├── web/               # React + Vite web player & device pairing companion
-├── baselineprofile/   # Startup/runtime baseline profile generation
-└── .github/workflows/ # Unified multi-platform CI/CD pipelines
+├── androidApp/          # Android mobile app (com.auramovies.app)
+├── composeApp/          # Shared Kotlin Multiplatform UI & core logic
+├── iosApp/              # SwiftUI host, PiP, Now Playing & MPVKit integration
+├── dasktop/             # Compose Multiplatform Desktop app (Windows MSI)
+├── NuvioTV-dev/         # Android TV & Fire TV app (com.auramovies.tv, R8)
+├── lg tv/               # LG webOS TV app, brand assets, build scripts & tests
+├── web/                 # React + Vite web player & TV pairing companion
+├── baselineprofile/     # Android startup/runtime baseline profiles
+├── .github/
+│   ├── ISSUE_TEMPLATE/  # Bug report & feature request templates
+│   └── workflows/       # Release & multi-platform CI workflows
+├── CHANGELOG.md         # Version history & release notes
+├── CONTRIBUTING.md      # Contribution rules & review policy
+├── SECURITY.md          # Security reporting policy
+└── LICENSE              # GNU General Public License v3.0
 ```
 
-## <a id="building"></a>Building
+---
 
-### Android Mobile
+## <a id="build-instructions"></a>Build Instructions & Development Setup
+
+### Prerequisites
+- **Git** & **JDK 17** (Android/iOS) / **JDK 25** (Windows Desktop)
+- **Node.js 22/24** & **npm** (LG webOS & Web)
+- **Android SDK** (for Android / Android TV)
+- **Xcode + CocoaPods/SwiftPM** on macOS (for iOS only)
+
+### Configuration
+Create a `local.properties` file (never commit it — already gitignored):
+
+```properties
+AURAMOVIES_SUPABASE_URL=<your-supabase-project-url>
+AURAMOVIES_SUPABASE_ANON_KEY=<your-supabase-publishable-key>
+AURAMOVIES_SUPABASE_FALLBACK_URL=<your-supabase-project-url>
+TV_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/tv-login
+DEVICE_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/link
+SUPPORTERS_API_BASE_URL=https://auramovies-umber.vercel.app/
+SUPPORT_URL=https://auramovies-umber.vercel.app/#supporters
+```
+
+### Local Build Commands
 ```bash
+# Android Mobile
 ./gradlew :androidApp:assembleFullDebug
+
+# Android TV / Fire TV (R8 Release)
+cd NuvioTV-dev && ./gradlew :app:assembleFullRelease
+
+# Windows Desktop (.msi)
+cd dasktop && ./gradlew.bat :composeApp:packageMsi
+
+# LG webOS TV (.ipk)
+cd "lg tv" && npm ci && npm run package:webos
+
+# Web App
+cd web && npm ci && npm run build
 ```
 
-### Android TV / Fire TV (Release)
-```bash
-cd NuvioTV-dev
-./gradlew :app:assembleFullRelease
-```
-
-### Web Player
-```bash
-cd web
-npm install
-npm run build
-```
-
-### LG webOS TV
-```bash
-cd "lg tv"
-npm ci
-npm run package:webos
-```
-
-### All Platforms via GitHub Actions
-Run **Build All Platforms (Mobile, TV, Desktop, iOS)** in the [**Actions**](https://github.com/aurabeat1/auramovies/actions/workflows/build-all-platforms.yml) tab and choose `all`, `android-mobile`, `android-tv`, `desktop-windows`, `desktop-linux`, `desktop-macos`, `ios`, or `webos`.
+### Automated GitHub Actions Releases
+Push a version tag (e.g. `git tag v1.0.0 && git push origin v1.0.0`) or manually run **Multi-Platform Release** in the [Actions tab](https://github.com/aurabeat1/auramovies/actions/workflows/release-multi-platform.yml). All supported platforms build in parallel, generate `SHA256SUMS.txt`, and publish automatically to **Releases** (Linux and macOS are skipped).
 
 ---
 
-## <a id="fork--upstream-credits"></a>Fork & Upstream Credits
+## Troubleshooting
 
-Aura Movies is proudly forked from and built on the work of the [**NuvioMedia**](https://github.com/NuvioMedia) open-source ecosystem and upstream contributors:
-
-| Upstream Project | Repository | Role in Aura Movies |
-|---|---|---|
-| **NuvioMobile** | [NuvioMedia/NuvioMobile](https://github.com/NuvioMedia/NuvioMobile) | Base for Android & iOS Compose Multiplatform app |
-| **NuvioTV** | [NuvioMedia/NuvioTV](https://github.com/NuvioMedia/NuvioTV) | Base for Android TV & Fire TV app |
-| **NuvioDesktop** | [NuvioMedia/NuvioDesktop](https://github.com/NuvioMedia/NuvioDesktop) | Base for Windows, macOS & Linux desktop app |
-| **NuvioTVSmart** | [NuvioMedia/NuvioTVSmart](https://github.com/NuvioMedia/NuvioTVSmart) | Base for LG webOS & Samsung Tizen TV app |
-| **MPVKit** | [NuvioMedia/MPVKit](https://github.com/NuvioMedia/MPVKit) | `libmpv` framework for Apple platforms |
-| **nuvio-libass** | [NuvioMedia/nuvio-libass](https://github.com/NuvioMedia/nuvio-libass) | Atlas-based libass subtitle rendering for ExoPlayer |
-| **nuvio-engine** | [NuvioMedia/nuvio-engine](https://github.com/NuvioMedia/nuvio-engine) | Cross-platform torrent streaming engine |
-| **nuvio-usenet-engine** | [NuvioMedia/nuvio-usenet-engine](https://github.com/NuvioMedia/nuvio-usenet-engine) | Cross-platform Usenet streaming engine |
-
-### Additional Open-Source Technologies
-- **Playback & Media:** [mpv](https://mpv.io/), [FFmpeg](https://ffmpeg.org/), [AndroidX Media3 / ExoPlayer](https://developer.android.com/media/media3), [HLS.js](https://github.com/video-dev/hls.js/), [dash.js](https://github.com/Dash-Industry-Forum/dash.js)
-- **Spatial Audio References:** [OpenJOC](https://github.com/chyinan/OpenJOC) (E-AC-3 JOC Atmos decoder), [AetherEngine](https://github.com/superuser404notfound/AetherEngine) (Apple media engine)
-- **UI, Networking & ML:** [Compose Multiplatform](https://www.jetbrains.com/compose-multiplatform/), [Coil 3](https://coil-kt.github.io/coil/), [Haze](https://github.com/chrisbanes/haze), [Ktor](https://ktor.io/), [Sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)
+- **LG webOS TV shows black screen during playback:** Select an **H.264 / x264 / WEB-DL** stream if testing inside the PC Simulator (Chromium 132 lacks HEVC, AC-3, and E-AC-3 decoders). On a real LG TV, hardware HEVC/Dolby decoding works natively.
+- **Streams requiring custom HTTP headers fail in browser/simulator:** Those streams rely on the packaged webOS companion proxy (`space.auramovies.webos.service`) running on a real LG TV.
+- **Windows installer asks for WebView2:** Install the [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/).
+- **iOS app shows "Untrusted Developer":** Go to **Settings → General → VPN & Device Management** and trust the signing certificate.
 
 ---
 
-<div align="center">
+## <a id="known-issues"></a>Known Issues
 
-<h1><a id="contributing"></a>Contributing</h1>
+- **Unsigned iOS IPA & CI-signed APKs:** Distribution certificates are not stored in this repository, so `AuraMovies-iOS.ipa` must be sideloaded and Android CI builds use debug/CI signing keys.
+- **LG webOS Simulator codec limits:** PC simulator (`webOS TV 26 Simulator 1.5.0`) does not decode HEVC/H.265, AC-3, or E-AC-3; auto-play automatically skips labeled HEVC streams when HEVC decoding is unavailable.
+- **Browser CORS warnings on third-party poster CDNs:** `images.metahub.space` does not send `Access-Control-Allow-Origin` headers for JS color-extraction `fetch()` calls on `localhost`; `<img>` posters still render normally.
+- **Some legacy webOS unit tests reference upstream strings:** A small subset of inherited test fixtures still assert `nuvio.tv` URLs or pre-optimization dimensions (`w500` vs `w342`, `1366` vs `1920`).
 
-Contributions, bug reports, and performance PRs are welcome! Please read [**CONTRIBUTING.md**](CONTRIBUTING.md) before opening a pull request.
+---
 
-<br/>
+## <a id="contributing"></a>Contributing, Bug Reports & Security
 
-## <a id="disclaimer"></a>License & Disclaimer
+- **Bug Reports:** Open an issue using the [Bug Report template](.github/ISSUE_TEMPLATE/bug_report.yml) (include platform, version, steps, and logs for crashes).
+- **Feature Requests:** Use the [Feature Request template](.github/ISSUE_TEMPLATE/feature_request.yml).
+- **Pull Requests:** Read [**CONTRIBUTING.md**](CONTRIBUTING.md) first before submitting PRs.
+- **Security Vulnerabilities:** Please read [**SECURITY.md**](SECURITY.md) before disclosing security issues publicly.
 
-This project is open-source software licensed under the [**GPL-3.0 License**](LICENSE), preserving upstream open-source attribution and licensing.
+---
 
-Aura Movies is **not** affiliated with, endorsed by, or connected to NuvioMedia, any streaming service, studio, addon developer, or media provider. Users are solely responsible for the sources and addons they configure.
+## License & Credits
 
-</div>
+Licensed under the [**GNU General Public License v3.0**](LICENSE).
+
+AuraMovies is built on and grateful to the open-source [**NuvioMedia**](https://github.com/NuvioMedia) ecosystem (`NuvioMobile`, `NuvioTV`, `NuvioDesktop`, `NuvioTVSmart`, `MPVKit`, `nuvio-libass`, `nuvio-engine`, `nuvio-usenet-engine`) as well as [mpv](https://mpv.io/), [FFmpeg](https://ffmpeg.org/), [AndroidX Media3](https://developer.android.com/media/media3), [HLS.js](https://github.com/video-dev/hls.js/), [dash.js](https://github.com/Dash-Industry-Forum/dash.js), [Compose Multiplatform](https://www.jetbrains.com/compose-multiplatform/), [Coil 3](https://coil-kt.github.io/coil/), [Haze](https://github.com/chrisbanes/haze), [Ktor](https://ktor.io/), and [Sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx).
+
+*AuraMovies is not affiliated with, endorsed by, or connected to NuvioMedia or any streaming service, studio, or media provider.*

@@ -32,7 +32,8 @@ body:
         - Settings
         - Sync (Trakt / remote)
         - Downloads / Offline
-        - Platform-specific (iOS only / Android only / Desktop only)
+        - Smart Speed Diagnostic / Network
+        - Platform-specific (Android / Android TV / iOS / Windows / LG webOS / Web)
         - Other
     validations:
       required: true

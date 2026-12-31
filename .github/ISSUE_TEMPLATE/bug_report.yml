@@ -68,11 +68,12 @@ body:
       label: Platform
       options:
         - Android (phone/tablet)
+        - Android TV / Fire TV
         - iOS (iPhone)
         - iOS (iPad)
-        - macOS (desktop)
         - Windows (desktop)
-        - Linux (desktop)
+        - LG webOS TV
+        - Web (browser)
         - Android emulator
         - iOS simulator
         - Other (please describe below)

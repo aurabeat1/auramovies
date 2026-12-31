@@ -1,0 +1,603 @@
+name: Multi-Platform Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Release tag to publish (e.g. v1.0.0)
+        required: true
+        type: string
+        default: v1.0.0
+      ios_configuration:
+        description: iOS build configuration (Debug builds faster for unsigned IPAs)
+        required: false
+        type: choice
+        options:
+          - Debug
+          - Release
+        default: Debug
+      tv_build_type:
+        description: Android TV build type (release is R8-optimized)
+        required: false
+        type: choice
+        options:
+          - release
+          - debug
+        default: release
+      prerelease:
+        description: Mark GitHub Release as pre-release
+        required: false
+        type: boolean
+        default: false
+      draft:
+        description: Create GitHub Release as draft
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: multi-platform-release-${{ github.ref }}
+  cancel-in-progress: false
+
+# Note: Linux and macOS desktop builds are intentionally excluded from this release workflow.
+
+jobs:
+  android-mobile:
+    name: Android Mobile (.apk)
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Configure local.properties
+        env:
+          SUPABASE_URL: ${{ secrets.AURAMOVIES_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.AURAMOVIES_SUPABASE_ANON_KEY }}
+        run: |
+          {
+            echo "AURAMOVIES_SUPABASE_URL=${SUPABASE_URL}"
+            echo "AURAMOVIES_SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}"
+            echo "AURAMOVIES_SUPABASE_FALLBACK_URL=${SUPABASE_URL}"
+            echo "TV_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/tv-login"
+            echo "DEVICE_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/link"
+            echo "SUPPORTERS_API_BASE_URL=https://auramovies-umber.vercel.app/"
+            echo "SUPPORT_URL=https://auramovies-umber.vercel.app/#supporters"
+          } > local.properties
+      - name: Build Android Mobile APK
+        run: |
+          chmod +x ./gradlew
+          set +e
+          ./gradlew :androidApp:assembleFullDebug \
+            -Pauramovies.android.distribution=full \
+            -Pauramovies.ios.distribution=appstore \
+            -Dorg.gradle.jvmargs="-Xmx4096m -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8" \
+            -Dkotlin.daemon.jvmargs="-Xmx2048m" \
+            --no-daemon --no-configuration-cache --console=plain 2>&1 | tee build.log
+          EXIT=${PIPESTATUS[0]}
+          if [ "$EXIT" -ne 0 ]; then
+            echo "### Android Mobile Build Error" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            tail -n 60 build.log >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            exit "$EXIT"
+          fi
+      - name: Stage release artifact
+        run: |
+          mkdir -p release-out
+          mapfile -t APKS < <(find androidApp/build/outputs/apk/full/debug -maxdepth 1 -name '*.apk' | sort)
+          if [ "${#APKS[@]}" -eq 0 ]; then
+            echo "No Android Mobile APK produced!" >&2
+            exit 1
+          fi
+          if [ "${#APKS[@]}" -eq 1 ]; then
+            cp "${APKS[0]}" release-out/AuraMovies-Android.apk
+          else
+            for apk in "${APKS[@]}"; do
+              base="$(basename "$apk")"
+              cp "$apk" "release-out/AuraMovies-Android-${base}"
+            done
+          fi
+          ls -lh release-out/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-android-mobile
+          path: release-out/*
+          if-no-files-found: error
+          retention-days: 14
+
+  android-tv:
+    name: Android TV / Fire TV (.apk)
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: NuvioTV-dev
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Configure TV local properties
+        env:
+          SUPABASE_URL: ${{ secrets.AURAMOVIES_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.AURAMOVIES_SUPABASE_ANON_KEY }}
+        run: |
+          {
+            echo "AURAMOVIES_SUPABASE_URL=${SUPABASE_URL}"
+            echo "AURAMOVIES_SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}"
+            echo "AURAMOVIES_SUPABASE_FALLBACK_URL=${SUPABASE_URL}"
+            echo "TV_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/tv-login"
+            echo "DEVICE_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/link"
+            echo "SUPPORTERS_API_BASE_URL=https://auramovies-umber.vercel.app/"
+            echo "SUPPORT_URL=https://auramovies-umber.vercel.app/#supporters"
+          } > local.properties
+          touch local.dev.properties
+      - name: Prepare CI debug signing keystore
+        run: |
+          keytool -genkeypair \
+            -keystore "${RUNNER_TEMP}/ci-debug.jks" \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -dname "CN=Android Debug,O=Android,C=US" \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000
+          {
+            echo "AURAMOVIES_RELEASE_STORE_FILE=${RUNNER_TEMP}/ci-debug.jks"
+            echo "AURAMOVIES_RELEASE_KEY_ALIAS=androiddebugkey"
+            echo "AURAMOVIES_RELEASE_KEY_PASSWORD=android"
+            echo "AURAMOVIES_RELEASE_STORE_PASSWORD=android"
+          } >> "${GITHUB_ENV}"
+      - name: Fetch Usenet prebuilts
+        run: python3 native/usenet/scripts/fetch_prebuilts.py || true
+      - name: Build Android TV APK (${{ inputs.tv_build_type || 'release' }})
+        env:
+          TV_BUILD_TYPE: ${{ inputs.tv_build_type || 'release' }}
+        run: |
+          chmod +x ./gradlew
+          if [ "$TV_BUILD_TYPE" = "debug" ]; then
+            TASK=":app:assembleFullDebug"
+          else
+            TASK=":app:assembleFullRelease"
+          fi
+          set +e
+          ./gradlew "$TASK" \
+            -Dorg.gradle.jvmargs="-Xmx6144m -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8" \
+            -Dkotlin.daemon.jvmargs="-Xmx2048m" \
+            --max-workers=2 --no-daemon --no-configuration-cache --console=plain 2>&1 | tee build.log
+          EXIT=${PIPESTATUS[0]}
+          if [ "$EXIT" -ne 0 ]; then
+            echo "### Android TV Build Error" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            tail -n 60 build.log >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            exit "$EXIT"
+          fi
+      - name: Stage release artifact
+        env:
+          TV_BUILD_TYPE: ${{ inputs.tv_build_type || 'release' }}
+        run: |
+          mkdir -p release-out
+          mapfile -t APKS < <(find "app/build/outputs/apk/full/${TV_BUILD_TYPE}" -maxdepth 1 -name '*.apk' | sort)
+          if [ "${#APKS[@]}" -eq 0 ]; then
+            echo "No Android TV APK produced!" >&2
+            exit 1
+          fi
+          if [ "${#APKS[@]}" -eq 1 ]; then
+            cp "${APKS[0]}" release-out/AuraMovies-Android-TV.apk
+          else
+            for apk in "${APKS[@]}"; do
+              base="$(basename "$apk")"
+              case "$base" in
+                *arm64-v8a*) cp "$apk" release-out/AuraMovies-Android-TV-arm64-v8a.apk ;;
+                *armeabi-v7a*) cp "$apk" release-out/AuraMovies-Android-TV-armeabi-v7a.apk ;;
+                *x86_64*) cp "$apk" release-out/AuraMovies-Android-TV-x86_64.apk ;;
+                *universal*) cp "$apk" release-out/AuraMovies-Android-TV-universal.apk ;;
+                *) cp "$apk" "release-out/AuraMovies-Android-TV-${base}" ;;
+              esac
+            done
+          fi
+          ls -lh release-out/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-android-tv
+          path: NuvioTV-dev/release-out/*
+          if-no-files-found: error
+          retention-days: 14
+
+  windows:
+    name: Windows Desktop (.msi)
+    runs-on: windows-2022
+    timeout-minutes: 40
+    env:
+      WEBVIEW2_VERSION: 1.0.4078.44
+    defaults:
+      run:
+        working-directory: dasktop
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Install WebView2 SDK
+        shell: pwsh
+        run: |
+          nuget install Microsoft.Web.WebView2 `
+            -Version $env:WEBVIEW2_VERSION `
+            -OutputDirectory "$env:RUNNER_TEMP\nuget" `
+            -DirectDownload `
+            -NonInteractive `
+            -NoCache
+          $webView2Root = Join-Path $env:RUNNER_TEMP "nuget\Microsoft.Web.WebView2.$env:WEBVIEW2_VERSION"
+          $loaderLibrary = Join-Path $webView2Root "build\native\x64\WebView2Loader.dll.lib"
+          if (-not (Test-Path $loaderLibrary)) {
+            throw "WebView2Loader.dll.lib was not found at $loaderLibrary"
+          }
+          "WEBVIEW2_ROOT=$webView2Root" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Configure Desktop local.properties
+        env:
+          SUPABASE_URL: ${{ secrets.AURAMOVIES_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.AURAMOVIES_SUPABASE_ANON_KEY }}
+        shell: pwsh
+        run: |
+          @(
+            "AURAMOVIES_SUPABASE_URL=$env:SUPABASE_URL",
+            "AURAMOVIES_SUPABASE_ANON_KEY=$env:SUPABASE_ANON_KEY",
+            "AURAMOVIES_SUPABASE_FALLBACK_URL=$env:SUPABASE_URL",
+            "TV_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/tv-login",
+            "DEVICE_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/link",
+            "SUPPORTERS_API_BASE_URL=https://auramovies-umber.vercel.app/",
+            "SUPPORT_URL=https://auramovies-umber.vercel.app/#supporters"
+          ) | Set-Content -Path local.properties
+      - name: Fetch Windows libmpv-2.dll
+        shell: pwsh
+        run: |
+          $target = "composeApp\src\desktopMain\native\windows\runtime\libmpv-2.dll"
+          $needsFetch = -not (Test-Path $target)
+          if (-not $needsFetch) {
+            $firstLine = Get-Content $target -TotalCount 1 -ErrorAction SilentlyContinue
+            if ($firstLine -like "version https://git-lfs.github.com/*") {
+              $needsFetch = $true
+            }
+          }
+          if ($needsFetch) {
+            $tmp = Join-Path $env:RUNNER_TEMP "nuvio-windows-runtime"
+            if (Test-Path $tmp) { Remove-Item -Recurse -Force $tmp }
+            git lfs install --skip-repo
+            git clone --depth 1 --filter=blob:none --sparse https://github.com/NuvioMedia/NuvioDesktop.git $tmp
+            git -C $tmp sparse-checkout set "composeApp/src/desktopMain/native/windows/runtime"
+            git -C $tmp lfs pull --include="composeApp/src/desktopMain/native/windows/runtime/libmpv-2.dll" --exclude=""
+            New-Item -ItemType Directory -Force -Path (Split-Path $target) | Out-Null
+            Copy-Item -Force (Join-Path $tmp "composeApp\src\desktopMain\native\windows\runtime\libmpv-2.dll") $target
+            Remove-Item -Recurse -Force $tmp
+          }
+          $size = (Get-Item $target).Length
+          Write-Host "libmpv-2.dll size: $size bytes"
+          if ($size -lt 10000000) {
+            throw "libmpv-2.dll is missing or still an LFS pointer ($size bytes)"
+          }
+      - name: Build Windows MSI
+        shell: pwsh
+        run: |
+          ./gradlew.bat :composeApp:packageMsi `
+            "-Pauramovies.webview2.dir=$env:WEBVIEW2_ROOT" `
+            "-Pcompose.desktop.packaging.checkJdkVendor=false" `
+            "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8" `
+            "-Dkotlin.daemon.jvmargs=-Xmx2048m" `
+            --no-daemon --no-configuration-cache --console=plain 2>&1 | Tee-Object -FilePath build.log
+          if ($LASTEXITCODE -ne 0) {
+            "### Desktop Windows Build Error" | Add-Content -Path $env:GITHUB_STEP_SUMMARY
+            '```' | Add-Content -Path $env:GITHUB_STEP_SUMMARY
+            Get-Content build.log -Tail 60 | Add-Content -Path $env:GITHUB_STEP_SUMMARY
+            '```' | Add-Content -Path $env:GITHUB_STEP_SUMMARY
+            exit $LASTEXITCODE
+          }
+      - name: Stage release artifact
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release-out | Out-Null
+          $msis = Get-ChildItem "composeApp\build\compose\binaries\main\msi" -Filter "*.msi" | Sort-Object Name
+          if ($msis.Count -eq 0) { throw "No Windows MSI produced!" }
+          Copy-Item -Force $msis[0].FullName "release-out\AuraMovies-Windows.msi"
+          Get-ChildItem release-out | Format-Table Name, Length
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: dasktop/release-out/*
+          if-no-files-found: error
+          retention-days: 14
+
+  ios:
+    name: iOS (Unsigned .ipa)
+    runs-on: macos-latest
+    timeout-minutes: ${{ inputs.ios_configuration == 'Release' && 75 || 40 }}
+    env:
+      GRADLE_OPTS: -Xmx2048M -Dfile.encoding=UTF-8
+      IOS_CONFIGURATION: ${{ inputs.ios_configuration || 'Debug' }}
+      KOTLIN_DAEMON_JVMARGS: -Xmx1536M
+      AURAMOVIES_GRADLE_JVMARGS: -Xmx3072M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=768M
+      AURAMOVIES_KOTLIN_NATIVE_JVMARGS: -Xmx4608M
+      AURAMOVIES_GRADLE_NO_DAEMON: "true"
+      IOS_CLONED_SOURCE_PACKAGES_DIR: ${{ github.workspace }}/.swiftpm-source-packages
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Cache Kotlin Native toolchain
+        uses: actions/cache@v5
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: |
+            konan-${{ runner.os }}-${{ runner.arch }}-
+      - name: Cache iOS prebuilt dependencies
+        uses: actions/cache@v5
+        with:
+          path: |
+            MPVKit
+            ../auramovies-engine
+            ../auramovies-usenet-engine
+          key: ios-deps-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/prepare-ios-dependencies.sh') }}
+          restore-keys: |
+            ios-deps-${{ runner.os }}-${{ runner.arch }}-
+      - name: Cache SwiftPM source packages
+        uses: actions/cache@v5
+        with:
+          path: .swiftpm-source-packages
+          key: swiftpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('iosApp/iosApp.xcodeproj/project.pbxproj', 'iosApp/iosApp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          restore-keys: |
+            swiftpm-${{ runner.os }}-${{ runner.arch }}-
+      - name: Configure local.properties
+        env:
+          SUPABASE_URL: ${{ secrets.AURAMOVIES_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.AURAMOVIES_SUPABASE_ANON_KEY }}
+        run: |
+          {
+            echo "AURAMOVIES_SUPABASE_URL=${SUPABASE_URL}"
+            echo "AURAMOVIES_SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}"
+            echo "AURAMOVIES_SUPABASE_FALLBACK_URL=${SUPABASE_URL}"
+            echo "TV_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/tv-login"
+            echo "DEVICE_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/link"
+            echo "SUPPORTERS_API_BASE_URL=https://auramovies-umber.vercel.app/"
+            echo "SUPPORT_URL=https://auramovies-umber.vercel.app/#supporters"
+          } > local.properties
+      - name: Prepare iOS dependencies
+        run: |
+          chmod +x ./scripts/prepare-ios-dependencies.sh ./scripts/build-ios-ipa.sh
+          ./scripts/prepare-ios-dependencies.sh
+      - name: Build unsigned iOS IPA
+        run: |
+          chmod +x ./gradlew
+          set +e
+          ./scripts/build-ios-ipa.sh 2>&1 | tee ios-build.log
+          EXIT=${PIPESTATUS[0]}
+          if [ "$EXIT" -ne 0 ]; then
+            echo "### iOS Build Error" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            tail -n 60 ios-build.log >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            exit "$EXIT"
+          fi
+      - name: Stage release artifact
+        run: |
+          mkdir -p release-out
+          mapfile -t IPAS < <(find build/ios-ipa -maxdepth 1 -name '*.ipa' | sort)
+          if [ "${#IPAS[@]}" -eq 0 ]; then
+            echo "No iOS IPA produced!" >&2
+            exit 1
+          fi
+          cp "${IPAS[0]}" release-out/AuraMovies-iOS.ipa
+          ls -lh release-out/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-ios
+          path: release-out/*
+          if-no-files-found: error
+          retention-days: 14
+
+  webos:
+    name: LG webOS TV (.ipk)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: "lg tv"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: "lg tv/package-lock.json"
+      - name: Configure webOS local.properties
+        env:
+          AURAMOVIES_LOCAL_PROPERTIES: ${{ secrets.AURAMOVIES_LOCAL_PROPERTIES }}
+          SUPABASE_URL: ${{ secrets.AURAMOVIES_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.AURAMOVIES_SUPABASE_ANON_KEY }}
+        run: |
+          if [ -n "${AURAMOVIES_LOCAL_PROPERTIES//[[:space:]]/}" ]; then
+            printf '%s\n' "$AURAMOVIES_LOCAL_PROPERTIES" > local.properties
+          else
+            {
+              echo "AURAMOVIES_SUPABASE_URL=${SUPABASE_URL}"
+              echo "AURAMOVIES_SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}"
+              echo "AURAMOVIES_SUPABASE_FALLBACK_URL=${SUPABASE_URL}"
+              echo "TV_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/tv-login"
+              echo "DEVICE_LOGIN_WEB_BASE_URL=https://auramovies-umber.vercel.app/link"
+              echo "SUPPORTERS_API_BASE_URL=https://auramovies-umber.vercel.app/"
+              echo "SUPPORT_URL=https://auramovies-umber.vercel.app/#supporters"
+            } > local.properties
+          fi
+      - name: Install dependencies
+        run: npm ci
+      - name: Package webOS IPK
+        run: npm run package:webos
+      - name: Stage release artifact
+        run: |
+          mkdir -p release-out
+          mapfile -t IPKS < <(find . -maxdepth 1 -name 'space.auramovies.webos_*_all.ipk' | sort)
+          if [ "${#IPKS[@]}" -eq 0 ]; then
+            echo "No LG webOS IPK produced!" >&2
+            exit 1
+          fi
+          cp "${IPKS[0]}" release-out/AuraMovies-LG-webOS.ipk
+          ls -lh release-out/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-webos
+          path: "lg tv/release-out/*"
+          if-no-files-found: error
+          retention-days: 14
+
+  web:
+    name: Web App Build Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Build production web app
+        run: |
+          npm run build
+          test -f dist/index.html
+          ls -lh dist/
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [android-mobile, android-tv, windows, ios, webos, web]
+    if: always() && (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Download built artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Verify artifacts and generate SHA256SUMS.txt
+        run: |
+          mkdir -p release-final
+          shopt -s nullglob
+          for f in release-assets/*; do
+            case "$f" in
+              *.deb|*.dmg)
+                echo "Excluding non-requested artifact: $f"
+                ;;
+              *.apk|*.aab|*.ipa|*.msi|*.exe|*.ipk)
+                cp "$f" release-final/
+                ;;
+            esac
+          done
+          COUNT=$(find release-final -type f | wc -l)
+          if [ "$COUNT" -eq 0 ]; then
+            echo "No valid release artifacts found!" >&2
+            exit 1
+          fi
+          (cd release-final && sha256sum * > SHA256SUMS.txt)
+          ls -lh release-final/
+          cat release-final/SHA256SUMS.txt
+      - name: Prepare release metadata & notes
+        id: meta
+        env:
+          INPUT_TAG: ${{ inputs.release_tag }}
+          REF_NAME: ${{ github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+          RES_ANDROID: ${{ needs.android-mobile.result }}
+          RES_TV: ${{ needs.android-tv.result }}
+          RES_WINDOWS: ${{ needs.windows.result }}
+          RES_IOS: ${{ needs.ios.result }}
+          RES_WEBOS: ${{ needs.webos.result }}
+          RES_WEB: ${{ needs.web.result }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ -n "$INPUT_TAG" ]; then
+            TAG="$INPUT_TAG"
+          else
+            TAG="$REF_NAME"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          cat <<EOF > release-notes.md
+          ## AuraMovies ${TAG} — Premium Multi-Platform Movie Experience
+
+          **AuraMovies** is an open-source movie and TV discovery app, addon hub, and media player built with Kotlin Multiplatform, Compose Multiplatform, ExoPlayer (Media3), libmpv / MPVKit, LG webOS JavaScript, and React + Vite.
+
+          > **Note:** Linux and macOS desktop builds are intentionally excluded from this release. AuraMovies does **not** host, store, or distribute media content — users connect their own addons and media sources.
+
+          ### Platform Build Status
+          | Platform | Build Status | Artifact |
+          | --- | --- | --- |
+          | **Android Mobile** | ${RES_ANDROID} | \`AuraMovies-Android.apk\` |
+          | **Android TV / Fire TV** | ${RES_TV} | \`AuraMovies-Android-TV-*.apk\` (R8 release) |
+          | **Windows Desktop** | ${RES_WINDOWS} | \`AuraMovies-Windows.msi\` |
+          | **iOS** | ${RES_IOS} | \`AuraMovies-iOS.ipa\` (unsigned) |
+          | **LG webOS TV** | ${RES_WEBOS} | \`AuraMovies-LG-webOS.ipk\` |
+          | **Web** | ${RES_WEB} | https://auramovies-umber.vercel.app/ |
+
+          ### What's New & Highlights
+          - Aligned versioning to **1.0.0** across Android TV, Desktop, iOS, LG webOS, and Web.
+          - **Recommendation-First Home** with personalized rows, Latest Releases, Upcoming/TBA, and dynamic hero artwork.
+          - **Dual Interface Modes** (Original AuraMovies TV/Mobile UI & Aether Glass / GlassOS styling) plus 7 visual themes.
+          - **LG webOS TV Upgrades:**
+            - Fixed QR login fallback when Supabase anonymous auth is disabled (zero redundant \`422\`/\`400\` probes).
+            - Ported **Smart Speed Diagnostic** from Android TV with quality tier recommendations & server latency ranking.
+            - Added **Cloudflare fallback** in **Advanced → Run Speed Test** (fixes \`Error: [object Object]\`).
+            - Added **HEVC auto-play fallback** so non-HEVC runtimes automatically select playable H.264/AVC/AV1/VP9 streams.
+            - Default **Continue Watching → On Select** now opens the full **Details** screen.
+            - One-shot \`http://\` → \`https://\` retry on startup media code 4 errors.
+            - Regenerated crisp zero-halo wordmark logo, seamless \`#0d0d0d\` splash art, and 72-frame animated WebP intro.
+            - Improved Home edge-to-edge layout, hero logo stability, and Discover \`Type\` header syncing.
+
+          ### Quick Installation
+          - **Android / Android TV / Fire TV:** Enable *Install unknown apps* (or use \`adb install AuraMovies-Android.apk\`), then launch and sign in or pair via https://auramovies-umber.vercel.app/tv-login.
+          - **Windows:** Run \`AuraMovies-Windows.msi\` and follow the installer wizard (requires WebView2 runtime, bundled/auto-installed on Windows 10/11).
+          - **iOS (Unsigned IPA):** Sideload \`AuraMovies-iOS.ipa\` with AltStore, SideStore, or Sideloadly, then trust the developer certificate in *Settings → General → VPN & Device Management*.
+          - **LG webOS TV:** Enable *Developer Mode* on the TV and install \`AuraMovies-LG-webOS.ipk\` using \`ares-install\` or **webOS Dev Manager**.
+          - **Web:** Open https://auramovies-umber.vercel.app/ in any modern browser.
+
+          ### Integrity Checksums
+          Verify downloads against the attached \`SHA256SUMS.txt\`.
+
+          ### Known Limitations
+          - iOS \`AuraMovies-iOS.ipa\` is **unsigned** and requires sideloading.
+          - Android Mobile and Android TV CI APKs are signed with debug/CI keys unless custom release signing is configured.
+          - LG webOS PC Simulator lacks HEVC, AC-3, and E-AC-3 decoders (full hardware decoding works on real LG TVs).
+          - Streams that require custom HTTP headers (\`User-Agent\` / \`Referer\`) rely on the webOS companion proxy service on real TVs.
+          EOF
+      - name: Create or update GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: "AuraMovies — Premium Multi-Platform Movie Experience"
+          body_path: release-notes.md
+          draft: ${{ inputs.draft || false }}
+          prerelease: ${{ inputs.prerelease || false }}
+          generate_release_notes: true
+          make_latest: true
+          files: |
+            release-final/*
