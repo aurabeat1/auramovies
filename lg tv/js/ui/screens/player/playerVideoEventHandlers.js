@@ -243,6 +243,59 @@ export function createPlayerVideoEventHandlers(video, isTizenAvPlayPlayback) {
       }
 
       this.markPlaybackSourceFailed(this.activePlaybackUrl);
+
+      // Remote http:// stream hosts (e.g. Caddy/Cloudflare) often return 308 -> https://
+      // which can trigger MEDIA_ERR_SRC_NOT_SUPPORTED (code 4) on <video>. Retry once via https://.
+      const canTryHttpsUpgrade = (() => {
+        if (mediaErrorCode !== 4 || !/^http:\/\//i.test(String(this.activePlaybackUrl || ""))) {
+          return false;
+        }
+        try {
+          const host = new URL(this.activePlaybackUrl).hostname.toLowerCase();
+          if (
+            host === "localhost" ||
+            host === "127.0.0.1" ||
+            host === "::1" ||
+            /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)
+          ) {
+            return false;
+          }
+        } catch (_) {
+          return false;
+        }
+        if (!(this.httpsUpgradeAttemptedUrls instanceof Set)) {
+          this.httpsUpgradeAttemptedUrls = new Set();
+        }
+        if (this.httpsUpgradeAttemptedUrls.has(this.activePlaybackUrl)) {
+          return false;
+        }
+        return true;
+      })();
+      if (canTryHttpsUpgrade) {
+        const originalHttpUrl = this.activePlaybackUrl;
+        const upgradedHttpsUrl = originalHttpUrl.replace(/^http:\/\//i, "https://");
+        this.httpsUpgradeAttemptedUrls.add(originalHttpUrl);
+        this.httpsUpgradeAttemptedUrls.add(upgradedHttpsUrl);
+        this.lastPlaybackErrorAt = 0;
+        this.loadingVisible = true;
+        this.paused = false;
+        this.sourcesError = null;
+        this.updateLoadingVisibility();
+        console.warn("Playback failed over HTTP; retrying once via HTTPS", {
+          from: originalHttpUrl,
+          to: upgradedHttpsUrl
+        });
+        void this.playStreamByUrl(upgradedHttpsUrl, {
+          preservePanel: true,
+          resetSilentAudioState: false,
+          preservePendingRestore: Boolean(this.pendingPlaybackRestore),
+          sourceCandidate: currentSourceCandidate
+            ? { ...currentSourceCandidate, url: upgradedHttpsUrl }
+            : { url: upgradedHttpsUrl }
+        });
+        return;
+      }
+
       const targetEngine =
         !terminalHlsHttpFailure && typeof PlayerController.getAlternativePlaybackEngine === "function"
           ? PlayerController.getAlternativePlaybackEngine(this.activePlaybackUrl)
