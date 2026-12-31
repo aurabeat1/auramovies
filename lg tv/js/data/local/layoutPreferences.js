@@ -76,7 +76,7 @@ const DEFAULTS = {
   showLibraryBadge: true,
   nextUpFromFurthestEpisode: true,
   continueWatchingSortMode: "default",
-  continueWatchingClickAction: "STREAM",
+  continueWatchingClickAction: "DETAILS",
   homeImdbRatingsVisibility: "SHOW_ALL",
   detailImdbRatingsVisibility: "SHOW_ALL"
 };
