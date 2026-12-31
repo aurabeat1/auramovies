@@ -97,41 +97,57 @@ export async function buildWebOsUiPlaneCss(css, { from = undefined, to = undefin
 
 export function buildWebOsUiPlaneBootScript() {
   return `(function () {
-      var viewportWidth = Number(window.innerWidth) || 1920;
-      var viewportHeight = Number(window.innerHeight) || 1080;
-      var screenWidth = Number(window.screen && window.screen.width) || 0;
-      var screenHeight = Number(window.screen && window.screen.height) || 0;
-      var planeWidth = Math.min(viewportWidth, screenWidth || viewportWidth);
-      var planeHeight = Math.min(viewportHeight, screenHeight || viewportHeight);
-      var scaled = planeWidth < 1920 || planeHeight < 1080;
-      if (scaled) {
-        var scale = Math.min(planeWidth / 1920, planeHeight / 1080);
-        window.__AURAMOVIES_WEBOS_UI_PLANE__ = {
-          width: planeWidth,
-          height: planeHeight,
-          scale: scale
-        };
-        var root = document.documentElement;
-        if (root && root.style) {
-          root.style.fontSize = scale * 100 + "px";
-          root.style.width = planeWidth + "px";
-          root.style.height = planeHeight + "px";
-          root.style.overflow = "hidden";
+      var isHardwareWebOs = Boolean(window.PalmSystem || window.webOSSystem);
+      function applyPlane() {
+        var viewportWidth = Number(window.innerWidth) || 1920;
+        var viewportHeight = Number(window.innerHeight) || 1080;
+        var screenWidth = Number(window.screen && window.screen.width) || 0;
+        var screenHeight = Number(window.screen && window.screen.height) || 0;
+        var planeWidth = isHardwareWebOs
+          ? Math.min(viewportWidth, screenWidth || viewportWidth)
+          : viewportWidth;
+        var planeHeight = isHardwareWebOs
+          ? Math.min(viewportHeight, screenHeight || viewportHeight)
+          : viewportHeight;
+        var scaled = planeWidth < 1920 || planeHeight < 1080;
+        if (scaled) {
+          var scale = Math.min(planeWidth / 1920, planeHeight / 1080);
+          window.__AURAMOVIES_WEBOS_UI_PLANE__ = {
+            width: planeWidth,
+            height: planeHeight,
+            scale: scale
+          };
+          var root = document.documentElement;
+          if (root && root.style) {
+            root.style.fontSize = scale * 100 + "px";
+            root.style.width = isHardwareWebOs ? planeWidth + "px" : "100%";
+            root.style.height = isHardwareWebOs ? planeHeight + "px" : "100%";
+            root.style.overflow = "hidden";
+          }
+          if (isHardwareWebOs) {
+            try {
+              Object.defineProperty(window, "innerWidth", {
+                configurable: true,
+                get: function () {
+                  return planeWidth;
+                }
+              });
+              Object.defineProperty(window, "innerHeight", {
+                configurable: true,
+                get: function () {
+                  return planeHeight;
+                }
+              });
+            } catch (_) {}
+          }
         }
-        try {
-          Object.defineProperty(window, "innerWidth", {
-            configurable: true,
-            get: function () {
-              return planeWidth;
-            }
-          });
-          Object.defineProperty(window, "innerHeight", {
-            configurable: true,
-            get: function () {
-              return planeHeight;
-            }
-          });
-        } catch (_) {}
+        return scaled;
+      }
+      var scaled = applyPlane();
+      if (!isHardwareWebOs && typeof window.addEventListener === "function") {
+        window.addEventListener("resize", function () {
+          applyPlane();
+        });
       }
       document.write('<link rel="stylesheet" href="css/bundle' + (scaled ? "-plane" : "") + '.css" />');
     })();`;

@@ -781,9 +781,30 @@ const DETERMINISTIC_ARTWORK_FAILURE =
   /^(not jpeg|already small|too large|animated webp|unsupported logo|logo already small)$/;
 const URL_LEVEL_FAILURE = /^(not jpeg|too large|animated webp)$/;
 const ARTWORK_FAILURE_LIMIT = 512;
+const CORS_BLOCKED_ORIGINS = new Set();
+
+function urlOrigin(url) {
+  try {
+    return new URL(String(url || "")).origin;
+  } catch (_) {
+    return "";
+  }
+}
+
+function isCorsBlockedHost(url) {
+  const origin = urlOrigin(url);
+  return Boolean(origin && CORS_BLOCKED_ORIGINS.has(origin));
+}
 
 function rememberArtworkFailure(state, key, reason, url = "") {
   const message = String(reason || "");
+  if (url && /^failed to fetch|^networkerror|^load failed/i.test(message)) {
+    const origin = urlOrigin(url);
+    if (origin && origin.startsWith("http")) {
+      CORS_BLOCKED_ORIGINS.add(origin);
+    }
+    return;
+  }
   if (!DETERMINISTIC_ARTWORK_FAILURE.test(message)) {
     return;
   }
@@ -955,7 +976,12 @@ function isObviousNonRescalableUrl(url) {
  */
 export function shouldQueueRescale(url, { width, height, fit } = {}) {
   return Boolean(
-    url && width > 0 && height > 0 && isRescalableArtworkFit(fit) && !isObviousNonRescalableUrl(url)
+    url &&
+      width > 0 &&
+      height > 0 &&
+      isRescalableArtworkFit(fit) &&
+      !isObviousNonRescalableUrl(url) &&
+      !isCorsBlockedHost(url)
   );
 }
 
@@ -978,6 +1004,7 @@ export function rescaleHomeLogoBlob(url, { width, height, timeoutMs = 1500 } = {
     !(width > 0) ||
     !(height > 0) ||
     !/^https?:\/\//i.test(normalized) ||
+    isCorsBlockedHost(normalized) ||
     /\.(?:svg|gif)(?:[?#]|$)/i.test(normalized)
   ) {
     return Promise.resolve(null);

@@ -335,13 +335,15 @@
 .home-screen-shell.home-layout-modern
   .home-modern-hero-card.is-hero-meta-enriching
   .home-modern-hero-copy {
-  visibility: hidden;
+  opacity: 0.92;
+  transition: opacity 150ms ease;
 }
 
 .home-screen-shell.home-layout-modern
   .home-modern-hero-card.is-hero-focus-pending
   .home-modern-hero-copy {
-  visibility: hidden;
+  opacity: 0.92;
+  transition: opacity 150ms ease;
 }
 
 .home-screen-shell.home-layout-modern .home-hero-logo {

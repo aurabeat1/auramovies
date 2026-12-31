@@ -409,10 +409,10 @@
 }
 
 .auramovies-dialog-backdrop-art.is-blurred {
-  -webkit-filter: blur(24px);
-  filter: blur(24px);
-  -webkit-transform: scale(1.08);
-  transform: scale(1.08);
+  -webkit-filter: blur(10px);
+  filter: blur(10px);
+  -webkit-transform: scale(1.04);
+  transform: scale(1.04);
 }
 
 .auramovies-episode-overlay {
@@ -437,10 +437,10 @@
 }
 
 .auramovies-episode-overlay-art.is-blurred {
-  -webkit-filter: blur(24px);
-  filter: blur(24px);
-  -webkit-transform: scale(1.08);
-  transform: scale(1.08);
+  -webkit-filter: blur(10px);
+  filter: blur(10px);
+  -webkit-transform: scale(1.04);
+  transform: scale(1.04);
 }
 
 .auramovies-episode-overlay-gradient {

@@ -12,7 +12,7 @@ export const STREAM_QUALITY_TARGET = {
 const SPEED_TEST_URL = "https://speed.cloudflare.com/__down?bytes=262144";
 const LATENCY_FALLBACK_URL = "https://www.gstatic.com/generate_204";
 const SPEED_CACHE_TTL_MS = 600_000;
-const SPEED_TEST_TIMEOUT_MS = 2_000;
+const SPEED_TEST_TIMEOUT_MS = 5_000;
 const LATENCY_TIMEOUT_MS = 3_000;
 const SERVER_PROBE_TIMEOUT_MS = 1_500;
 const MAX_PROBE_CANDIDATES = 5;
@@ -25,6 +25,33 @@ const REGEX_1080P = /\b(1080p|fhd|full[\s._-]?hd)\b/i;
 const REGEX_720P = /\b(720p|hdrip|hd[\s._-]?tv)\b/i;
 const REGEX_480P = /\b(480p|360p|sd|dvdrip)\b/i;
 const REGEX_BAD_RELEASE = /\b(cam|hdcam|ts|hdts|telesync|telecine|screener|scr|workprint)\b/i;
+const REGEX_HEVC = /\b(hevc|h\.?265|x265|hev1|hvc1)\b/i;
+const REGEX_H264 = /\b(h\.?264|x264|avc1?|web-dl|webrip)\b/i;
+
+let cachedHevcSupport = null;
+
+export function isHevcStream(stream = {}) {
+  return REGEX_HEVC.test(`${streamText(stream)} ${getStreamUrl(stream)}`);
+}
+
+export function canDecodeHevc() {
+  if (cachedHevcSupport !== null) return cachedHevcSupport;
+  if (typeof document === "undefined" || typeof document.createElement !== "function") {
+    cachedHevcSupport = true;
+    return true;
+  }
+  try {
+    const video = document.createElement("video");
+    const result =
+      video?.canPlayType?.('video/mp4; codecs="hvc1.1.6.L93.B0,mp4a.40.2"') ||
+      video?.canPlayType?.('video/mp4; codecs="hev1.2.4.L153.B0,mp4a.40.2"') ||
+      "";
+    cachedHevcSupport = result === "probably" || result === "maybe";
+  } catch (_) {
+    cachedHevcSupport = true;
+  }
+  return cachedHevcSupport;
+}
 
 const AUDIO_LANGUAGE_REGEX = {
   hi: /\b(hindi|hin|dual[\s._-]?audio|multi[\s._-]?audio)\b/i,
@@ -136,7 +163,8 @@ export function rankCandidates(
   candidates = [],
   targetQuality = STREAM_QUALITY_TARGET.FHD_1080P,
   probesByUrl = new Map(),
-  preferredAudioLanguage = "hi"
+  preferredAudioLanguage = "hi",
+  { hevcSupported = canDecodeHevc() } = {}
 ) {
   const list = Array.isArray(candidates) ? candidates.filter(Boolean) : [];
   const targetRank =
@@ -169,6 +197,8 @@ export function rankCandidates(
       }
 
       if (isLowQualityRelease(stream)) score -= 300;
+      if (!hevcSupported && isHevcStream(stream)) score -= 400;
+      if (!hevcSupported && REGEX_H264.test(streamText(stream))) score += 60;
       if (matchesPreferredAudio(stream, preferredAudioLanguage)) score += 110;
 
       const probe = getProbe(url);
@@ -203,7 +233,10 @@ async function measureDownloadSpeed(nowEpochMs, fetchImpl, nowFn) {
 
     const downloadStart = nowFn();
     let totalBytes = 0;
-    if (response.body && typeof response.body.getReader === "function") {
+    if (typeof response.arrayBuffer === "function") {
+      const buf = await response.arrayBuffer();
+      totalBytes = Math.min(MAX_SAMPLE_BYTES, buf.byteLength || 0);
+    } else if (response.body && typeof response.body.getReader === "function") {
       const reader = response.body.getReader();
       let streamDone = false;
       try {
@@ -215,18 +248,11 @@ async function measureDownloadSpeed(nowEpochMs, fetchImpl, nowFn) {
           }
           totalBytes += chunk.value ? chunk.value.byteLength || chunk.value.length || 0 : 0;
         }
-        if (!streamDone) {
-          const tail = await reader.read();
-          if (tail.done) streamDone = true;
-        }
       } finally {
         if (!streamDone) {
           reader.cancel?.().catch?.(() => {});
         }
       }
-    } else if (typeof response.arrayBuffer === "function") {
-      const buf = await response.arrayBuffer();
-      totalBytes = Math.min(MAX_SAMPLE_BYTES, buf.byteLength || 0);
     }
 
     const elapsedMs = Math.max(1, nowFn() - downloadStart);
@@ -404,6 +430,8 @@ export const SmartStreamSpeedDiagnoser = {
   recommendedQualityForMbps,
   detectStreamQuality,
   isLowQualityRelease,
+  isHevcStream,
+  canDecodeHevc,
   matchesPreferredAudio,
   rankCandidates,
   diagnoseNetworkSpeed,

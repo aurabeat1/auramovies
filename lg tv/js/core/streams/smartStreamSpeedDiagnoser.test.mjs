@@ -7,6 +7,7 @@ import {
   diagnoseNetworkSpeed,
   formatSpeedResultSummary,
   isLowQualityRelease,
+  isHevcStream,
   matchesPreferredAudio,
   rankCandidates,
   rankFastestServers,
@@ -132,6 +133,22 @@ test("diagnoseNetworkSpeed measures speed, caches result, and falls back to late
   assert.ok(fallback);
   assert.equal(fallback.isLatencyOnlyFallback, true);
   assert.equal(fallback.recommendedQuality, STREAM_QUALITY_TARGET.UHD_4K);
+});
+
+test("rankCandidates penalizes HEVC streams when device cannot decode HEVC", () => {
+  const hevc4k = { url: "https://a.example/4k.mkv", title: "Movie 2160p HEVC x265 Hindi" };
+  const h264 = { url: "https://b.example/1080.mp4", title: "Movie 1080p x264 Hindi" };
+  assert.equal(isHevcStream(hevc4k), true);
+  assert.equal(isHevcStream(h264), false);
+
+  const ranked = rankCandidates(
+    [hevc4k, h264],
+    STREAM_QUALITY_TARGET.UHD_4K,
+    new Map(),
+    "hi",
+    { hevcSupported: false }
+  );
+  assert.equal(ranked[0], h264);
 });
 
 test("rankFastestServers probes up to 5 candidates concurrently", async () => {
