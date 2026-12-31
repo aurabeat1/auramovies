@@ -342,7 +342,10 @@ export function createSettingsScreenMethods05() {
                 this.networkSpeedTestState === "done"
                   ? this.renderInformationRow({
                       title: t("network_download_label", {}, "Download"),
-                      subtitle: t("network_powered_by_fast", {}, "Powered by fast.com"),
+                      subtitle:
+                        this.networkSpeedTestSource === "cloudflare"
+                          ? t("network_powered_by_cloudflare", {}, "Powered by Cloudflare")
+                          : t("network_powered_by_fast", {}, "Powered by fast.com"),
                       value: Number.isFinite(Number(this.networkDownloadMbps)) ? `${Number(this.networkDownloadMbps).toFixed(1)} Mbps` : ""
                     })
                   : ""

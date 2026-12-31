@@ -5,6 +5,8 @@ import { withRequestTimeout } from "./requestTimeout.js";
 const LATENCY_URL = "https://cloudflare.com/cdn-cgi/trace";
 const FAST_HOME_URL = "https://fast.com";
 const FAST_API_URL = "https://api.fast.com/netflix/speedtest/v2";
+const CLOUDFLARE_DOWNLOAD_URL = "https://speed.cloudflare.com/__down?bytes=2097152";
+const CLOUDFLARE_DOWNLOAD_ROUNDS = 2;
 const LATENCY_ROUNDS = 3;
 const DOWNLOAD_WINDOW_MS = 10000;
 const DOWNLOAD_CONNECTIONS_PER_TARGET = 4;
@@ -16,6 +18,26 @@ const STREAM_CHUNK_BYTES = {
   8: 8 * 1024 * 1024,
   16: 16 * 1024 * 1024
 };
+
+function formatSpeedTestError(error) {
+  if (!error) return "Speed test failed";
+  if (typeof error === "string") return error.trim() || "Speed test failed";
+  const detail =
+    error?.message ||
+    error?.errorText ||
+    error?.detail ||
+    error?.reason ||
+    (error?.error && typeof error.error === "string" ? error.error : "");
+  if (detail && String(detail).trim() && String(detail).trim() !== "[object Object]") {
+    return String(detail).trim();
+  }
+  const text = String(error);
+  if (text && text !== "[object Object]") return text;
+  if (Number.isFinite(Number(error?.status)) && Number(error.status) > 0) {
+    return `HTTP ${Number(error.status)}`;
+  }
+  return "Speed test failed";
+}
 
 function now() {
   return Date.now();
@@ -252,6 +274,40 @@ async function measureParallelDownload(
   }
 }
 
+async function measureCloudflareDownloadFallback({ signal = null } = {}) {
+  let totalBytes = 0;
+  let totalMs = 0;
+  for (let round = 0; round < CLOUDFLARE_DOWNLOAD_ROUNDS; round += 1) {
+    if (signal?.aborted) {
+      throw createAbortError();
+    }
+    const startedAt = now();
+    const buf = await withRequestTimeout(
+      async (requestSignal) => {
+        const response = await fetch(`${CLOUDFLARE_DOWNLOAD_URL}&r=${Date.now()}-${round}`, {
+          cache: "no-store",
+          ...(requestSignal ? { signal: requestSignal } : {})
+        });
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+        return response.arrayBuffer();
+      },
+      8000,
+      signal
+    );
+    const elapsed = Math.max(1, now() - startedAt);
+    if (buf?.byteLength > 0) {
+      totalBytes += buf.byteLength;
+      totalMs += elapsed;
+    }
+  }
+  if (!(totalBytes > 0)) {
+    throw new Error("Fallback speed test received no data");
+  }
+  return { bytes: totalBytes, elapsedMs: Math.max(1, totalMs) };
+}
+
 export async function runNetworkSpeedTest({ onPhase = () => {}, signal = null } = {}) {
   if (signal?.aborted) {
     return { latencyMs: 0, downloadMbps: 0, error: "aborted" };
@@ -264,6 +320,7 @@ export async function runNetworkSpeedTest({ onPhase = () => {}, signal = null } 
   onPhase("download");
   let bytes = 0;
   let elapsedMs = 1;
+  let source = "fast.com";
   try {
     const targets = await fastComTargets({ signal });
     const startedAt = now();
@@ -273,16 +330,27 @@ export async function runNetworkSpeedTest({ onPhase = () => {}, signal = null } 
       signal
     });
     elapsedMs = Math.max(1, now() - startedAt);
-  } catch (error) {
-    return {
-      latencyMs,
-      downloadMbps: 0,
-      error: String(error?.message || error || "Speed test failed")
-    };
+  } catch (fastError) {
+    if (signal?.aborted) {
+      return { latencyMs, downloadMbps: 0, error: "aborted" };
+    }
+    try {
+      const fallback = await measureCloudflareDownloadFallback({ signal });
+      bytes = fallback.bytes;
+      elapsedMs = fallback.elapsedMs;
+      source = "cloudflare";
+    } catch (fallbackError) {
+      return {
+        latencyMs,
+        downloadMbps: 0,
+        error: formatSpeedTestError(fallbackError || fastError)
+      };
+    }
   }
   return {
     latencyMs,
     downloadMbps: (bytes * 8.0) / (elapsedMs * 1000.0),
+    source,
     error: ""
   };
 }

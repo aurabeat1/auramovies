@@ -239,6 +239,10 @@ export function createDiscoverScreenMethods02() {
           node.textContent = value;
         }
       });
+      const subtitleNode = this.container?.querySelector("#discoverContextLabel");
+      if (subtitleNode instanceof HTMLElement) {
+        subtitleNode.textContent = this.getDiscoverContextLabel(this.getSelectedCatalog());
+      }
     },
     closePickerMenuInDom(focusAction = "") {
       if (!this.container) {

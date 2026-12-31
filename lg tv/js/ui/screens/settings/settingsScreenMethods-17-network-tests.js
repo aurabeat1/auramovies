@@ -34,6 +34,7 @@ export function createSettingsScreenMethods17() {
       this.networkSpeedTestState = "latency";
       this.networkLatencyMs = null;
       this.networkDownloadMbps = null;
+      this.networkSpeedTestSource = "fast.com";
       this.networkSpeedTestError = "";
       void this.render({ refreshModel: false });
       void runNetworkSpeedTest({
@@ -49,12 +50,15 @@ export function createSettingsScreenMethods17() {
           if (!isCurrent()) return;
           this.networkLatencyMs = Number(result?.latencyMs) || 0;
           this.networkDownloadMbps = Number(result?.downloadMbps) || 0;
+          this.networkSpeedTestSource = String(result?.source || "fast.com");
           this.networkSpeedTestError = String(result?.error || "");
           this.networkSpeedTestState = this.networkSpeedTestError ? "error" : "done";
         })
         .catch((error) => {
           if (!isCurrent()) return;
-          this.networkSpeedTestError = String(error?.message || error || "Speed test failed");
+          const detail = error?.message || error?.errorText || error?.detail || "";
+          this.networkSpeedTestError =
+            detail && String(detail) !== "[object Object]" ? String(detail) : "Speed test failed";
           this.networkSpeedTestState = "error";
         })
         .finally(() => {

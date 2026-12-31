@@ -87,11 +87,25 @@ function severityForEvent(event, details = {}) {
   return "";
 }
 
+function formatLogSuffix(details) {
+  if (!details || typeof details !== "object") return "";
+  const err = details.error;
+  const msg =
+    (err && typeof err === "object" ? err.message || err.errorText || err.detail : "") ||
+    (typeof err === "string" ? err : "") ||
+    details.detail ||
+    details.message ||
+    "";
+  const text = String(msg || "").trim();
+  return text && text !== "[object Object]" ? `: ${text.slice(0, 240)}` : "";
+}
+
 function log(level, prefix, event, details) {
   const logger = level === "error" ? console.error : console.warn;
   if (typeof logger !== "function") return false;
   const safeDetails = sanitize(details || {});
-  logger.call(console, `${prefix} ${event}`, safeDetails);
+  const suffix = formatLogSuffix(safeDetails);
+  logger.call(console, `${prefix} ${event}${suffix}`, safeDetails);
   return true;
 }
 
