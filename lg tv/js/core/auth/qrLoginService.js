@@ -299,6 +299,27 @@ async function ensureQrSessionAuthenticated({
     Authorization: `Bearer ${publishableKey}`
   };
 
+  if (publishableKey && backendKey) {
+    try {
+      const settingsRes = await fetchSupabaseAuth("/auth/v1/settings", {
+        method: "GET",
+        headers: { apikey: publishableKey },
+        signal: AuthManager.getSessionSignal()
+      });
+      if (settingsRes?.ok) {
+        const settings = await settingsRes.json().catch(() => null);
+        if (settings?.external?.anonymous_users === false) {
+          anonymousAuthDisabledBackends.add(backendKey);
+          loginTrace("qr anonymous auth disabled via settings; using publishable key");
+          assertSessionGeneration(activeGeneration);
+          return activeGeneration;
+        }
+      }
+    } catch (_) {
+      // Fall through to the standard anonymous auth probes.
+    }
+  }
+
   const tryAnonymousSignup = async () => {
     const response = await fetchSupabaseAuth("/auth/v1/signup", {
       method: "POST",
@@ -333,6 +354,14 @@ async function ensureQrSessionAuthenticated({
   try {
     payload = await tryAnonymousSignup();
   } catch (firstError) {
+    if (publishableKey && isAnonymousAuthDisabledError(firstError)) {
+      if (backendKey) {
+        anonymousAuthDisabledBackends.add(backendKey);
+      }
+      loginTrace("qr anonymous auth disabled; using publishable key");
+      assertSessionGeneration(activeGeneration);
+      return activeGeneration;
+    }
     try {
       payload = await tryAnonymousToken();
     } catch (secondError) {

@@ -205,14 +205,24 @@ async function measureDownloadSpeed(nowEpochMs, fetchImpl, nowFn) {
     let totalBytes = 0;
     if (response.body && typeof response.body.getReader === "function") {
       const reader = response.body.getReader();
+      let streamDone = false;
       try {
         while (totalBytes < MAX_SAMPLE_BYTES) {
           const chunk = await reader.read();
-          if (chunk.done) break;
+          if (chunk.done) {
+            streamDone = true;
+            break;
+          }
           totalBytes += chunk.value ? chunk.value.byteLength || chunk.value.length || 0 : 0;
         }
+        if (!streamDone) {
+          const tail = await reader.read();
+          if (tail.done) streamDone = true;
+        }
       } finally {
-        reader.cancel?.().catch?.(() => {});
+        if (!streamDone) {
+          reader.cancel?.().catch?.(() => {});
+        }
       }
     } else if (typeof response.arrayBuffer === "function") {
       const buf = await response.arrayBuffer();
