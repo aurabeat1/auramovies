@@ -25,8 +25,8 @@ const REGEX_1080P = /\b(1080p|fhd|full[\s._-]?hd)\b/i;
 const REGEX_720P = /\b(720p|hdrip|hd[\s._-]?tv)\b/i;
 const REGEX_480P = /\b(480p|360p|sd|dvdrip)\b/i;
 const REGEX_BAD_RELEASE = /\b(cam|hdcam|ts|hdts|telesync|telecine|screener|scr|workprint)\b/i;
-const REGEX_HEVC = /\b(hevc|h\.?265|x265|hev1|hvc1)\b/i;
-const REGEX_H264 = /\b(h\.?264|x264|avc1?|web-dl|webrip)\b/i;
+const REGEX_HEVC = /(?:^|[^a-z0-9])(hevc|h\.?265|x265|hev1|hvc1)(?=$|[^a-z0-9])/i;
+const REGEX_H264 = /(?:^|[^a-z0-9])(h\.?264|x264|avc1?|web-dl|webrip)(?=$|[^a-z0-9])/i;
 
 let cachedHevcSupport = null;
 

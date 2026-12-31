@@ -1,7 +1,12 @@
 import { filenameMatches } from "./filenameEpisodeMatcher.js";
 import { indexOfPluginBingeMatch } from "./pluginBingeGroup.js";
 import { canResolveMediaServerStream } from "../../data/mediaserver/mediaServerRepository.js";
-import { SmartStreamSpeedDiagnoser, rankCandidates } from "./smartStreamSpeedDiagnoser.js";
+import {
+  SmartStreamSpeedDiagnoser,
+  canDecodeHevc,
+  isHevcStream,
+  rankCandidates
+} from "./smartStreamSpeedDiagnoser.js";
 // Auto stream selection, ported from the Android TV app's StreamAutoPlaySelector
 // and StreamAutoPlayPolicy so the two clients behave the same. Given the list of
 // streams shown in the picker and the user's auto-play settings, it returns the
@@ -317,17 +322,23 @@ export function selectAutoPlayStream(streams, options = {}) {
     if (!playable.length) {
       return null;
     }
+    const hevcSupported =
+      typeof options.hevcSupported === "boolean" ? options.hevcSupported : canDecodeHevc();
+    const compatible = hevcSupported
+      ? playable
+      : playable.filter((stream) => !isHevcStream(stream));
+    const pool = compatible.length ? compatible : playable;
     if (options.useSmartSpeedRanking) {
       const target =
         options.targetQuality || SmartStreamSpeedDiagnoser.getLastSpeedResult()?.recommendedQuality;
       return rankCandidates(
-        playable,
+        pool,
         target,
         options.probesByUrl,
         options.preferredAudioLanguage || "hi"
       )[0];
     }
-    return playable[0];
+    return pool[0];
   }
 
   // REGEX_MATCH
@@ -344,18 +355,25 @@ export function selectAutoPlayStream(streams, options = {}) {
     return null;
   }
   const excludeRegex = buildExcludeRegex(pattern);
-  const match = candidates.find((stream) => {
+  const hevcSupported =
+    typeof options.hevcSupported === "boolean" ? options.hevcSupported : canDecodeHevc();
+  let firstHevcMatch = null;
+  for (const stream of candidates) {
     if (!isPlayableStream(stream)) {
-      return false;
+      continue;
     }
     const text = streamSearchableText(stream);
     if (!includeRegex.test(text)) {
-      return false;
+      continue;
     }
     if (excludeRegex && excludeRegex.test(text)) {
-      return false;
+      continue;
     }
-    return true;
-  });
-  return match || null;
+    if (!hevcSupported && isHevcStream(stream)) {
+      if (!firstHevcMatch) firstHevcMatch = stream;
+      continue;
+    }
+    return stream;
+  }
+  return firstHevcMatch || null;
 }
