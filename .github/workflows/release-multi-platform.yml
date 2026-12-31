@@ -19,6 +19,18 @@ on:
           - Debug
           - Release
         default: Debug
+      only_platform:
+        description: Rebuild only a single platform (or all)
+        required: false
+        type: choice
+        options:
+          - all
+          - android-mobile
+          - android-tv
+          - windows
+          - ios
+          - webos
+        default: all
       tv_build_type:
         description: Android TV build type (release is R8-optimized)
         required: false
@@ -50,6 +62,7 @@ concurrency:
 jobs:
   android-mobile:
     name: Android Mobile (.apk)
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.only_platform || inputs.only_platform == 'all' || inputs.only_platform == 'android-mobile' }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -117,6 +130,7 @@ jobs:
 
   android-tv:
     name: Android TV / Fire TV (.apk)
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.only_platform || inputs.only_platform == 'all' || inputs.only_platform == 'android-tv' }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     defaults:
@@ -220,6 +234,7 @@ jobs:
 
   windows:
     name: Windows Desktop (.msi)
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.only_platform || inputs.only_platform == 'all' || inputs.only_platform == 'windows' }}
     runs-on: windows-2022
     timeout-minutes: 40
     env:
@@ -324,6 +339,7 @@ jobs:
 
   ios:
     name: iOS (Unsigned .ipa)
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.only_platform || inputs.only_platform == 'all' || inputs.only_platform == 'ios' }}
     runs-on: macos-latest
     timeout-minutes: ${{ inputs.ios_configuration == 'Release' && 75 || 40 }}
     env:
@@ -399,12 +415,19 @@ jobs:
       - name: Stage release artifact
         run: |
           mkdir -p release-out
-          mapfile -t IPAS < <(find build/ios-ipa -maxdepth 1 -name '*.ipa' | sort)
-          if [ "${#IPAS[@]}" -eq 0 ]; then
+          FIRST_IPA=""
+          for ipa in build/ios-ipa/*.ipa; do
+            if [ -f "$ipa" ]; then
+              FIRST_IPA="$ipa"
+              break
+            fi
+          done
+          if [ -z "$FIRST_IPA" ]; then
             echo "No iOS IPA produced!" >&2
+            ls -la build/ios-ipa || true
             exit 1
           fi
-          cp "${IPAS[0]}" release-out/AuraMovies-iOS.ipa
+          cp "$FIRST_IPA" release-out/AuraMovies-iOS.ipa
           ls -lh release-out/
       - uses: actions/upload-artifact@v4
         with:
@@ -415,6 +438,7 @@ jobs:
 
   webos:
     name: LG webOS TV (.ipk)
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.only_platform || inputs.only_platform == 'all' || inputs.only_platform == 'webos' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -469,6 +493,7 @@ jobs:
 
   web:
     name: Web App Build Check
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.only_platform || inputs.only_platform == 'all' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -492,7 +517,7 @@ jobs:
   publish-release:
     name: Publish GitHub Release
     needs: [android-mobile, android-tv, windows, ios, webos, web]
-    if: always() && (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch')
+    if: always() && (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && (!inputs.only_platform || inputs.only_platform == 'all')))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
