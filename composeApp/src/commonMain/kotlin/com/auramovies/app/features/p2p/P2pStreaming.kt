@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withTimeoutOrNull
 
 data class P2pSettingsUiState(
-    val p2pEnabled: Boolean = false,
+    val p2pEnabled: Boolean = true,
     val enableUpload: Boolean = true,
     val hideTorrentStats: Boolean = false,
     val torrentProfile: P2pTorrentProfile = P2pTorrentProfile.BALANCED,
@@ -77,7 +77,7 @@ object P2pSettingsRepository {
 
     fun clearLocalState() {
         hasLoaded = false
-        p2pEnabled = false
+        p2pEnabled = true
         enableUpload = true
         hideTorrentStats = false
         torrentProfile = P2pTorrentProfile.BALANCED
@@ -127,7 +127,7 @@ object P2pSettingsRepository {
 
     private fun loadFromDisk() {
         hasLoaded = true
-        p2pEnabled = P2pSettingsStorage.loadP2pEnabled() ?: false
+        p2pEnabled = P2pSettingsStorage.loadP2pEnabled() ?: true
         enableUpload = P2pSettingsStorage.loadEnableUpload() ?: true
         hideTorrentStats = P2pSettingsStorage.loadHideTorrentStats() ?: false
         torrentProfile = P2pSettingsStorage.loadTorrentProfile()

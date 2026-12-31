@@ -19,7 +19,7 @@ export const TORRENT_CACHE_SIZES = {
 };
 
 export const TORRENT_SETTINGS_DEFAULTS = {
-  p2pEnabled: false,
+  p2pEnabled: true,
   enableUpload: true,
   hideTorrentStats: true,
   torrentProfile: "BALANCED",
@@ -52,7 +52,7 @@ function normalizeTorrentSettings(value = {}) {
   const source = value && typeof value === "object" ? value : {};
   return {
     ...TORRENT_SETTINGS_DEFAULTS,
-    p2pEnabled: Boolean(source.p2pEnabled ?? source.p2p_enabled),
+    p2pEnabled: Boolean(source.p2pEnabled ?? source.p2p_enabled ?? TORRENT_SETTINGS_DEFAULTS.p2pEnabled),
     enableUpload: source.enableUpload ?? source.enable_upload ?? true,
     hideTorrentStats: source.hideTorrentStats ?? source.hide_torrent_stats ?? true,
     torrentProfile: normalizeTorrentProfile(source.torrentProfile ?? source.torrent_profile),

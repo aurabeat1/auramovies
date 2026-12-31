@@ -74,7 +74,7 @@ object ThemeSettingsRepository {
         _liquidGlassNativeTabBarEnabled.value = false
         NativeTabBridge.publishAccentColor(ThemeColors.White.nativeAccentHex)
         NativeTabBridge.publishLiquidGlassEnabled(false)
-        _selectedAppLanguage.value = AppLanguage.DEVICE
+        _selectedAppLanguage.value = AppLanguage.HINDI
         _navBarGlowEnabled.value = true
         _navBarStyle.value = NavBarStyle.ADAPTIVE
     }
@@ -95,7 +95,7 @@ object ThemeSettingsRepository {
         NativeTabBridge.publishLiquidGlassEnabled(liquidGlassEnabled)
         _glassSettings.value = ThemeSettingsStorage.loadGlassSettings()
         _interfaceMode.value = AppInterfaceMode.fromStoredId(ThemeSettingsStorage.loadInterfaceMode())
-        val appLanguage = AppLanguage.fromCode(ThemeSettingsStorage.loadSelectedAppLanguage())
+        val appLanguage = AppLanguage.fromCode(ThemeSettingsStorage.loadSelectedAppLanguage()) ?: AppLanguage.HINDI
         ThemeSettingsStorage.applySelectedAppLanguage(appLanguage.code)
         _selectedAppLanguage.value = appLanguage
         _navBarGlowEnabled.value = ThemeSettingsStorage.loadNavBarGlowEnabled() ?: true

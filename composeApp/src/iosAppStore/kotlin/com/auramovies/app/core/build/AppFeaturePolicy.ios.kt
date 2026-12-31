@@ -8,7 +8,7 @@ actual object AppFeaturePolicy {
     actual val donationProgressEnabled: Boolean = true
     actual val accountDeletionEnabled: Boolean = true
     actual val personalMediaAddonCopyEnabled: Boolean = true
-    actual val p2pEnabled: Boolean = false
+    actual val p2pEnabled: Boolean = true
     actual val usenetEnabled: Boolean = false
     actual val trailerPlaybackMode: TrailerPlaybackMode = TrailerPlaybackMode.IN_APP
     actual val youTubeTrailerPlaybackEnabled: Boolean = false

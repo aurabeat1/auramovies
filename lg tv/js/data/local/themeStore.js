@@ -8,7 +8,7 @@ const DEFAULT_THEME = {
   themeName: "WHITE",
   accentColor: "#ffffff",
   fontFamily: "INTER",
-  language: null,
+  language: "hi",
   amoledMode: false,
   amoledSurfacesMode: false,
   settingsUiStyle: "CLASSIC",

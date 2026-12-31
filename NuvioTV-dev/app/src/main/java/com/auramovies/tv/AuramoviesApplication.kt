@@ -134,7 +134,7 @@ class AuramoviesApplication : Application(), SingletonImageLoader.Factory {
         // SharedPreferences reads are fast (cached in memory after first access).
         val tag = getSharedPreferences("app_locale", Context.MODE_PRIVATE)
             .getString("locale_tag", null)
-        LocaleCache.localeTag = tag ?: ""
+        LocaleCache.localeTag = tag ?: "hi"
     }
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)

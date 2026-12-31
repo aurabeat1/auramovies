@@ -6,7 +6,7 @@ actual object AppFeaturePolicy {
     actual val supportersContributorsPageEnabled: Boolean = true
     actual val accountDeletionEnabled: Boolean = false
     actual val personalMediaAddonCopyEnabled: Boolean = false
-    actual val p2pEnabled: Boolean = false
+    actual val p2pEnabled: Boolean = true
     actual val usenetEnabled: Boolean = false
     actual val trailerPlaybackMode: TrailerPlaybackMode = TrailerPlaybackMode.EXTERNAL
     actual val youTubeTrailerPlaybackEnabled: Boolean = false
