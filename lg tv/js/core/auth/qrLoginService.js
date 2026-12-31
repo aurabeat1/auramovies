@@ -8,6 +8,23 @@ import { ServerConfigurationStore } from "../../data/local/serverConfigurationSt
 import { supportsTvLogin } from "../../core/server/serverConfiguration.js";
 
 let lastError = null;
+const anonymousAuthDisabledBackends = new Set();
+
+function isAnonymousAuthDisabledError(error) {
+  const message = String(error?.message || error || "").toLowerCase();
+  return (
+    message.includes("anonymous_provider_disabled") ||
+    message.includes("anonymous sign-ins are disabled") ||
+    message.includes("anonymous sign-in is disabled") ||
+    message.includes("unsupported_grant_type") ||
+    message.includes("unsupported grant type")
+  );
+}
+
+function getActiveBackendKey() {
+  const active = ServerConfigurationStore.getActive();
+  return String(active?.backendUrl || "").trim().replace(/\/+$/, "");
+}
 
 function loginTrace(event, data) {
   try {
@@ -270,6 +287,12 @@ async function ensureQrSessionAuthenticated({
   }
 
   const publishableKey = ServerConfigurationStore.getActive()?.publishableKey || "";
+  const backendKey = getActiveBackendKey();
+  if (publishableKey && backendKey && anonymousAuthDisabledBackends.has(backendKey)) {
+    assertSessionGeneration(activeGeneration);
+    return activeGeneration;
+  }
+
   const commonHeaders = {
     "Content-Type": "application/json",
     apikey: publishableKey,
@@ -310,11 +333,25 @@ async function ensureQrSessionAuthenticated({
   try {
     payload = await tryAnonymousSignup();
   } catch (firstError) {
-    payload = await tryAnonymousToken().catch((secondError) => {
+    try {
+      payload = await tryAnonymousToken();
+    } catch (secondError) {
+      if (
+        publishableKey &&
+        (isAnonymousAuthDisabledError(firstError) || isAnonymousAuthDisabledError(secondError))
+      ) {
+        if (backendKey) {
+          anonymousAuthDisabledBackends.add(backendKey);
+        }
+        loginTrace("qr anonymous auth disabled; using publishable key");
+        assertSessionGeneration(activeGeneration);
+        return activeGeneration;
+      }
       throw new Error(
-        `${firstError?.message || "anonymous signup failed"} | ${secondError?.message || "anonymous token failed"}`
+        `${firstError?.message || "anonymous signup failed"} | ${secondError?.message || "anonymous token failed"}`,
+        { cause: secondError }
       );
-    });
+    }
   }
 
   const tokens = extractSessionTokens(payload);
@@ -342,6 +379,11 @@ async function fetchWithCallerSessionRecovery(requestFactory, sessionContext) {
 
   const firstErrorText = await parseErrorText(response);
   if (!isCallerSessionRejected(firstErrorText)) {
+    throw new Error(firstErrorText || `HTTP ${response.status}`);
+  }
+
+  const backendKey = getActiveBackendKey();
+  if (backendKey && anonymousAuthDisabledBackends.has(backendKey)) {
     throw new Error(firstErrorText || `HTTP ${response.status}`);
   }
 
