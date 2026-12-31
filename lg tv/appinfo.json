@@ -1,7 +1,7 @@
 {
   "id": "space.auramovies.webos",
-  "version": "1.8.2",
-  "vendor": "Auramovies Media",
+  "version": "1.0.0",
+  "vendor": "AuraMovies",
   "type": "web",
   "main": "index.html",
   "title": "Auramovies",
