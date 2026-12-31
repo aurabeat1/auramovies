@@ -13,6 +13,7 @@ import auramovies.composeapp.generated.resources.lang_french
 import auramovies.composeapp.generated.resources.lang_german
 import auramovies.composeapp.generated.resources.lang_greek
 import auramovies.composeapp.generated.resources.lang_hebrew
+import auramovies.composeapp.generated.resources.lang_hindi
 import auramovies.composeapp.generated.resources.lang_hungarian
 import auramovies.composeapp.generated.resources.lang_indonesian
 import auramovies.composeapp.generated.resources.lang_italian
@@ -23,8 +24,8 @@ import auramovies.composeapp.generated.resources.lang_romanian
 import auramovies.composeapp.generated.resources.lang_russian
 import auramovies.composeapp.generated.resources.lang_slovak
 import auramovies.composeapp.generated.resources.lang_spanish
-import auramovies.composeapp.generated.resources.lang_turkish
 import auramovies.composeapp.generated.resources.lang_tamil
+import auramovies.composeapp.generated.resources.lang_turkish
 import auramovies.composeapp.generated.resources.lang_ukrainian
 import auramovies.composeapp.generated.resources.lang_urdu
 import auramovies.composeapp.generated.resources.lang_norwegian
@@ -51,6 +52,7 @@ enum class AppLanguage(
     GERMAN("de", Res.string.lang_german),
     GREEK("el", Res.string.lang_greek),
     HEBREW("he", Res.string.lang_hebrew),
+    HINDI("hi", Res.string.lang_hindi),
     HUNGARIAN("hu", Res.string.lang_hungarian),
     INDONESIAN("id", Res.string.lang_indonesian),
     ITALIAN("it", Res.string.lang_italian),
